@@ -1,0 +1,52 @@
+/* Shared look for all three pages, based on Ohio University's public web colors:
+   Cutler Green #00694E, Under the Elms #024230, Marigold #AA8A00, Web Light Gray #F4F3F2, Web Middle Gray #524D47.
+   No university logo or wordmark: this is a student project. */
+:root{
+  --bg:#ffffff; --surface:#ffffff; --sunk:#f4f3f2; --ink:#1c1a18; --muted:#5f5952; --line:#d8d4ce;
+  --accent:#00694e; --accent-dark:#024230; --accent-soft:#e3f0eb;
+  --done:#00694e; --done-soft:#e3f0eb; --prog:#7d6500; --prog-line:#c4ad4d; --prog-soft:#f9f5e3; --need:#b8330b; --need-soft:#fce8e1;
+  --plan:#756e65; --arrow:#8f877c; --void:#8f877c; --free:#00694e; --free-soft:#d3e9e1; --busy:#b9b3aa;
+  --display:"Source Serif 4","Times New Roman",serif;
+  --body:"Figtree",Arial,Verdana,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --gutter:max(20px,env(safe-area-inset-left,0px));
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body)}
+h1,h2,h3{font-family:var(--display);font-weight:700;color:var(--accent);margin:0;line-height:1.15;text-wrap:balance}
+button,.btn{font:inherit;font-weight:700;color:var(--accent);background:var(--surface);border:1px solid var(--accent);padding:7px 14px;cursor:pointer}
+button:hover,.btn:hover{background:var(--accent);color:#fff}
+button.primary,.btn.primary{background:var(--accent);color:#fff}
+button.primary:hover,.btn.primary:hover{background:var(--accent-dark);border-color:var(--accent-dark)}
+input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid #a39c92;padding:6px 8px}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--prog-line);outline-offset:2px}
+.muted{color:var(--muted)}
+
+/* site header */
+.aux{background:var(--accent-dark);color:#fff;font-size:.82rem;padding:6px var(--gutter)}
+.mast{display:flex;align-items:center;gap:18px;padding-right:var(--gutter);border-bottom:1px solid var(--line);background:#fff}
+.mark{align-self:stretch;min-height:64px;width:84px;flex:none;display:grid;place-items:center;background:var(--accent);margin-left:var(--gutter)}
+.site-name{font-family:var(--display);font-weight:600;font-size:1.45rem;color:var(--plan);white-space:nowrap}
+.mast nav{display:flex;flex-wrap:wrap;gap:4px 22px;margin-left:auto}
+.mast nav a{font-weight:700;text-decoration:none;padding:6px 0;border-bottom:3px solid transparent}
+.mast nav a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast nav a[aria-current]{border-bottom-color:var(--accent)}
+
+/* page banner and footer */
+.hero{background:var(--accent);color:#fff;padding:34px var(--gutter)}
+.hero>div{max-width:1120px;margin:0 auto}
+.hero h1{color:#fff;font-size:clamp(2rem,5vw,3rem)}
+.hero p{margin:8px 0 0;font-size:1.1rem}
+.site-foot{background:var(--accent-dark);color:#fff;padding:28px var(--gutter);font-size:.92rem;line-height:1.5}
+.site-foot>div{max-width:1120px;margin:0 auto}
+.site-foot p{margin:0;max-width:75ch}
+@media (max-width:700px){
+  .mast{flex-wrap:wrap;gap:0 14px}
+  .mark{width:64px;min-height:52px}
+  .site-name{font-size:1.2rem}
+  .mast nav{width:100%;margin:0;padding:4px var(--gutter);gap:2px 18px;font-size:.92rem}
+}
+@media print{.aux,.mast,.hero,.site-foot{display:none!important}}

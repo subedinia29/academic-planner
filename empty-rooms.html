@@ -2,48 +2,80 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Empty Rooms</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=JetBrains+Mono:wght@400;600&display=swap">
+
 <style>
 /* Layout: search bar on top, then a ranked list of rooms, each with a one-day timeline strip */
+/* Shared look for all three pages, based on Ohio University's public web colors:
+   Cutler Green #00694E, Under the Elms #024230, Marigold #AA8A00, Web Light Gray #F4F3F2, Web Middle Gray #524D47.
+   No university logo or wordmark: this is a student project. */
 :root{
-  --bg:#f3f5f8; --surface:#fff; --sunk:#e9edf3; --ink:#18202c; --muted:#5b6676; --line:#d6dce5;
-  --accent:#2d4bd1; --accent-soft:#e4e9fc; --free:#1d7f4a; --free-soft:#dff2e7; --busy:#b9c1cd; --need:#b83a26; --need-soft:#fbe3de;
-  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
-  --body:"Source Sans 3",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --bg:#ffffff; --surface:#ffffff; --sunk:#f4f3f2; --ink:#1c1a18; --muted:#5f5952; --line:#d8d4ce;
+  --accent:#00694e; --accent-dark:#024230; --accent-soft:#e3f0eb;
+  --done:#00694e; --done-soft:#e3f0eb; --prog:#7d6500; --prog-line:#c4ad4d; --prog-soft:#f9f5e3; --need:#b8330b; --need-soft:#fce8e1;
+  --plan:#756e65; --arrow:#8f877c; --void:#8f877c; --free:#00694e; --free-soft:#d3e9e1; --busy:#b9b3aa;
+  --display:"Source Serif 4","Times New Roman",serif;
+  --body:"Figtree",Arial,Verdana,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --gutter:max(20px,env(safe-area-inset-left,0px));
+  color-scheme:light;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#10141b; --surface:#171d27; --sunk:#1e2632; --ink:#e7ebf1; --muted:#9aa5b5; --line:#2b3442;
-  --accent:#8ea2ff; --accent-soft:#232c4d; --free:#5fcf8f; --free-soft:#17301f; --busy:#3a4454; --need:#f2836f; --need-soft:#3a1d18; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#10141b; --surface:#171d27; --sunk:#1e2632; --ink:#e7ebf1; --muted:#9aa5b5; --line:#2b3442;
-  --accent:#8ea2ff; --accent-soft:#232c4d; --free:#5fcf8f; --free-soft:#17301f; --busy:#3a4454; --need:#f2836f; --need-soft:#3a1d18; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
-.wrap{max-width:1000px;margin:0 auto;padding-block:20px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
-h1{font-family:var(--display);font-size:1.5rem;margin:0}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body)}
+h1,h2,h3{font-family:var(--display);font-weight:700;color:var(--accent);margin:0;line-height:1.15;text-wrap:balance}
+button,.btn{font:inherit;font-weight:700;color:var(--accent);background:var(--surface);border:1px solid var(--accent);padding:7px 14px;cursor:pointer}
+button:hover,.btn:hover{background:var(--accent);color:#fff}
+button.primary,.btn.primary{background:var(--accent);color:#fff}
+button.primary:hover,.btn.primary:hover{background:var(--accent-dark);border-color:var(--accent-dark)}
+input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid #a39c92;padding:6px 8px}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--prog-line);outline-offset:2px}
 .muted{color:var(--muted)}
-button,input,select{font:inherit;color:var(--ink)}
-button{font-weight:600;border-radius:8px;border:1px solid var(--line);background:var(--surface);padding:7px 14px;cursor:pointer}
-button:hover{border-color:var(--accent)}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--surface)}
-input,select{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
+
+/* site header */
+.aux{background:var(--accent-dark);color:#fff;font-size:.82rem;padding:6px var(--gutter)}
+.mast{display:flex;align-items:center;gap:18px;padding-right:var(--gutter);border-bottom:1px solid var(--line);background:#fff}
+.mark{align-self:stretch;min-height:64px;width:84px;flex:none;display:grid;place-items:center;background:var(--accent);margin-left:var(--gutter)}
+.site-name{font-family:var(--display);font-weight:600;font-size:1.45rem;color:var(--plan);white-space:nowrap}
+.mast nav{display:flex;flex-wrap:wrap;gap:4px 22px;margin-left:auto}
+.mast nav a{font-weight:700;text-decoration:none;padding:6px 0;border-bottom:3px solid transparent}
+.mast nav a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast nav a[aria-current]{border-bottom-color:var(--accent)}
+
+/* page banner and footer */
+.hero{background:var(--accent);color:#fff;padding:34px var(--gutter)}
+.hero>div{max-width:1120px;margin:0 auto}
+.hero h1{color:#fff;font-size:clamp(2rem,5vw,3rem)}
+.hero p{margin:8px 0 0;font-size:1.1rem}
+.site-foot{background:var(--accent-dark);color:#fff;padding:28px var(--gutter);font-size:.92rem;line-height:1.5}
+.site-foot>div{max-width:1120px;margin:0 auto}
+.site-foot p{margin:0;max-width:75ch}
+@media (max-width:700px){
+  .mast{flex-wrap:wrap;gap:0 14px}
+  .mark{width:64px;min-height:52px}
+  .site-name{font-size:1.2rem}
+  .mast nav{width:100%;margin:0;padding:4px var(--gutter);gap:2px 18px;font-size:.92rem}
+}
+@media print{.aux,.mast,.hero,.site-foot{display:none!important}}
+
+[hidden]{display:none!important}
+body{font-size:16px;line-height:1.5}
+.wrap{max-width:1160px;margin:0 auto;padding:24px var(--gutter) 60px;display:flex;flex-direction:column;gap:16px}
+.panel{background:var(--surface);border:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:12px}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
 .field{display:flex;flex-direction:column;gap:4px;font-size:.82rem;font-weight:600;color:var(--muted);min-width:0}
 .field input,.field select{font-weight:400;font-size:.92rem}
 .field.grow{flex:1 1 260px}
 .days{display:flex;gap:4px}
 .days button{padding:6px 10px;min-width:44px}
-.days button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.days button[aria-pressed="true"]{background:var(--accent);color:#fff}
 .star{white-space:nowrap}
 .star[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
 .favs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.85rem}
 .favs .lbl{color:var(--muted);font-weight:600;font-size:.82rem}
 .fav{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:99px;background:var(--surface);overflow:hidden}
-.fav button{border:0;border-radius:0;padding:4px 10px;font-weight:600;background:transparent}
+.fav button{border:0;padding:4px 10px;font-weight:600;background:transparent}
 .fav button.go:hover{background:var(--accent-soft);color:var(--accent)}
 .fav button.x{padding:4px 8px 4px 2px;color:var(--muted);font-weight:400}
 .fav button.x:hover{color:var(--need)}
@@ -53,28 +85,35 @@ input,select{background:var(--surface);border:1px solid var(--line);border-radiu
 .summary{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
 .summary h2{font-family:var(--display);font-size:1.15rem;margin:0}
 .rooms{display:flex;flex-direction:column;gap:8px}
-.room{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+.room{background:var(--surface);border:1px solid var(--line);padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
 .room .name{font-weight:700}
 .room .cap{font-size:.8rem;color:var(--muted);font-weight:400;margin-left:6px}
 .room .big{font-family:var(--display);font-weight:700;color:var(--free);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .room .big small{display:block;font-family:var(--body);font-weight:400;font-size:.76rem;color:var(--muted)}
 .room .gaps{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
-.gap{font-family:var(--mono);font-size:.74rem;padding:1px 7px;border-radius:5px;background:var(--free-soft);color:var(--free)}
+.gap{font-family:var(--mono);font-size:.74rem;padding:1px 7px;background:var(--free-soft);color:var(--free)}
 .gap.main{outline:1.5px solid var(--free)}
-.strip{grid-column:1/-1;position:relative;height:16px;border-radius:5px;background:var(--free-soft);overflow:hidden}
+.strip{grid-column:1/-1;position:relative;height:16px;background:var(--free-soft);overflow:hidden}
 .strip i{position:absolute;top:0;bottom:0;background:var(--busy)}
-.strip b{position:absolute;top:-1px;bottom:-1px;border:2px solid var(--accent);border-radius:4px}
+.strip b{position:absolute;top:-1px;bottom:-1px;border:2px solid var(--accent)}
 .axis{position:relative;height:14px;font-size:.68rem;color:var(--muted);font-variant-numeric:tabular-nums;margin:0 2px}
 .axis span{position:absolute;transform:translateX(-50%)}
 .legend{display:flex;gap:14px;font-size:.78rem;color:var(--muted);flex-wrap:wrap}
-.sw{display:inline-block;width:12px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.sw{display:inline-block;width:12px;height:10px;margin-right:5px;vertical-align:middle}
 .note{font-size:.82rem;color:var(--muted);max-width:75ch}
 @media (max-width:600px){ .room{grid-template-columns:minmax(0,1fr)} .room .big{text-align:left} }
 </style>
 
+<header class="site">
+  <div class="aux">Student project. Not an official Ohio University website.</div>
+  <div class="mast">
+    <span class="mark" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#fff" stroke-width="2.5"><path d="M4 8h26v22H4zM4 15h26M11 3v8M23 3v8"/><path d="m12 22 4 4 7-7"/></svg></span>
+    <span class="site-name">Academic Planner</span>
+    <nav aria-label="Tools"><a href="semester-board.html">Semester Board</a><a href="dars-decoder.html">DARS Decoder</a><a href="empty-rooms.html" aria-current=page>Empty Rooms</a></nav>
+  </div>
+</header>
+<div class="hero"><div><h1>Empty Rooms</h1><p>Find classrooms with no class scheduled, from OU's course offerings.</p></div></div>
 <div class="wrap">
-  <div><h1>Empty Rooms</h1><span class="muted">Find classrooms with no class scheduled, from OU's course offerings.</span></div>
-
   <form class="panel" id="form">
     <div class="row">
       <label class="field"><span>Semester</span><select id="term"></select></label>
@@ -109,6 +148,7 @@ input,select{background:var(--surface);border:1px solid var(--line);border-radiu
   <p class="note">"Empty" means no class is scheduled in OU's course offerings. Meetings, events, office hours, exam reviews and finals aren't included, some rooms may be locked or restricted, and rooms that never host a class won't appear. Building hours are your own setting.</p>
 </div>
 
+<footer class="site-foot"><div><p><b>Student project. Not an official Ohio University website.</b> Your official DARS report and your advisor have the final word on your degree. Files you open here are read in your browser and are not uploaded.</p></div></footer>
 <script>
 const API='https://ais.kube.ohio.edu/api/course-offerings';
 const $=s=>document.querySelector(s);
@@ -303,4 +343,5 @@ $('#now').addEventListener('click',()=>{
 });
 init();
 </script>
+
 </html>

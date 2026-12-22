@@ -3,52 +3,80 @@
 <title>DARS Decoder</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=JetBrains+Mono:wght@400;600&display=swap">
+
 <style>
 /* Layout: an audit "ledger" — summary band, then a to-do list, then requirement folders and a term-by-term transcript */
+/* Shared look for all three pages, based on Ohio University's public web colors:
+   Cutler Green #00694E, Under the Elms #024230, Marigold #AA8A00, Web Light Gray #F4F3F2, Web Middle Gray #524D47.
+   No university logo or wordmark: this is a student project. */
 :root{
-  --bg:#f3f5f8; --surface:#ffffff; --sunk:#e9edf3; --ink:#18202c; --muted:#5b6676; --line:#d6dce5;
-  --accent:#2d4bd1; --accent-soft:#e4e9fc;
-  --done:#1d7f4a; --done-soft:#dff2e7; --prog:#a76a0c; --prog-soft:#fbefd9; --need:#b83a26; --need-soft:#fbe3de; --void:#8a93a1;
-  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
-  --body:"Source Sans 3",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --bg:#ffffff; --surface:#ffffff; --sunk:#f4f3f2; --ink:#1c1a18; --muted:#5f5952; --line:#d8d4ce;
+  --accent:#00694e; --accent-dark:#024230; --accent-soft:#e3f0eb;
+  --done:#00694e; --done-soft:#e3f0eb; --prog:#7d6500; --prog-line:#c4ad4d; --prog-soft:#f9f5e3; --need:#b8330b; --need-soft:#fce8e1;
+  --plan:#756e65; --arrow:#8f877c; --void:#8f877c; --free:#00694e; --free-soft:#d3e9e1; --busy:#b9b3aa;
+  --display:"Source Serif 4","Times New Roman",serif;
+  --body:"Figtree",Arial,Verdana,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --gutter:max(20px,env(safe-area-inset-left,0px));
+  color-scheme:light;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#10141b; --surface:#171d27; --sunk:#1e2632; --ink:#e7ebf1; --muted:#9aa5b5; --line:#2b3442;
-  --accent:#8ea2ff; --accent-soft:#232c4d;
-  --done:#5fcf8f; --done-soft:#17301f; --prog:#f0b75a; --prog-soft:#36290f; --need:#f2836f; --need-soft:#3a1d18; --void:#6c7685; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#10141b; --surface:#171d27; --sunk:#1e2632; --ink:#e7ebf1; --muted:#9aa5b5; --line:#2b3442;
-  --accent:#8ea2ff; --accent-soft:#232c4d;
-  --done:#5fcf8f; --done-soft:#17301f; --prog:#f0b75a; --prog-soft:#36290f; --need:#f2836f; --need-soft:#3a1d18; --void:#6c7685; color-scheme:dark}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5}
-.wrap{max-width:1120px;margin:0 auto;padding-block:20px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:28px}
-h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.15}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body)}
+h1,h2,h3{font-family:var(--display);font-weight:700;color:var(--accent);margin:0;line-height:1.15;text-wrap:balance}
+button,.btn{font:inherit;font-weight:700;color:var(--accent);background:var(--surface);border:1px solid var(--accent);padding:7px 14px;cursor:pointer}
+button:hover,.btn:hover{background:var(--accent);color:#fff}
+button.primary,.btn.primary{background:var(--accent);color:#fff}
+button.primary:hover,.btn.primary:hover{background:var(--accent-dark);border-color:var(--accent-dark)}
+input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid #a39c92;padding:6px 8px}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--prog-line);outline-offset:2px}
+.muted{color:var(--muted)}
+
+/* site header */
+.aux{background:var(--accent-dark);color:#fff;font-size:.82rem;padding:6px var(--gutter)}
+.mast{display:flex;align-items:center;gap:18px;padding-right:var(--gutter);border-bottom:1px solid var(--line);background:#fff}
+.mark{align-self:stretch;min-height:64px;width:84px;flex:none;display:grid;place-items:center;background:var(--accent);margin-left:var(--gutter)}
+.site-name{font-family:var(--display);font-weight:600;font-size:1.45rem;color:var(--plan);white-space:nowrap}
+.mast nav{display:flex;flex-wrap:wrap;gap:4px 22px;margin-left:auto}
+.mast nav a{font-weight:700;text-decoration:none;padding:6px 0;border-bottom:3px solid transparent}
+.mast nav a:hover{text-decoration:underline;text-underline-offset:4px}
+.mast nav a[aria-current]{border-bottom-color:var(--accent)}
+
+/* page banner and footer */
+.hero{background:var(--accent);color:#fff;padding:34px var(--gutter)}
+.hero>div{max-width:1120px;margin:0 auto}
+.hero h1{color:#fff;font-size:clamp(2rem,5vw,3rem)}
+.hero p{margin:8px 0 0;font-size:1.1rem}
+.site-foot{background:var(--accent-dark);color:#fff;padding:28px var(--gutter);font-size:.92rem;line-height:1.5}
+.site-foot>div{max-width:1120px;margin:0 auto}
+.site-foot p{margin:0;max-width:75ch}
+@media (max-width:700px){
+  .mast{flex-wrap:wrap;gap:0 14px}
+  .mark{width:64px;min-height:52px}
+  .site-name{font-size:1.2rem}
+  .mast nav{width:100%;margin:0;padding:4px var(--gutter);gap:2px 18px;font-size:.92rem}
+}
+@media print{.aux,.mast,.hero,.site-foot{display:none!important}}
+
+body{font-size:16px;line-height:1.5}
+.wrap{max-width:1160px;margin:0 auto;padding:24px var(--gutter) 64px;display:flex;flex-direction:column;gap:28px}
 h2{font-size:1.5rem}
 h3{font-size:1.08rem}
 .code{font-family:var(--mono);font-size:.82em;letter-spacing:-.01em;white-space:nowrap}
-.muted{color:var(--muted)}
 .eyebrow{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
-button,.btn{font:inherit;font-weight:600;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;cursor:pointer}
-button:hover{border-color:var(--accent)}
-button:focus-visible,summary:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--surface)}
-a{color:var(--accent)}
 
 /* top bar */
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.brand{display:flex;align-items:baseline;gap:10px}
-.brand h1{font-size:1.35rem}
 .top-actions{display:flex;gap:8px;flex-wrap:wrap}
 
 /* upload */
-.drop{border:2px dashed var(--line);border-radius:14px;padding:18px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface)}
+.drop{border:2px dashed var(--line);padding:18px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface)}
 .drop.over{border-color:var(--accent);background:var(--accent-soft)}
 .drop p{margin:0}
 .drop .lock{font-size:.88rem}
-.banner{border-radius:10px;padding:10px 14px;font-weight:600}
+.banner{;padding:10px 14px;font-weight:600}
 .banner.info{background:var(--prog-soft);color:var(--prog)}
 .banner.err{background:var(--need-soft);color:var(--need)}
 
@@ -61,16 +89,16 @@ a{color:var(--accent)}
 .ringrow{display:flex;gap:22px;align-items:center;margin-top:12px;flex-wrap:wrap}
 .ring{width:150px;height:150px;flex:none}
 .legend{display:flex;flex-direction:column;gap:6px;font-size:.95rem}
-.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:middle}
+.sw{display:inline-block;width:10px;height:10px;margin-right:8px;vertical-align:middle}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
-.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.tile{background:var(--surface);border:1px solid var(--line);padding:14px 16px;display:flex;flex-direction:column;gap:2px}
 .tile .num{font-family:var(--display);font-size:2rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
 .tile .sub{font-size:.85rem;color:var(--muted)}
 .bar{height:6px;background:var(--sunk);border-radius:99px;overflow:hidden;margin-top:8px}
 .bar>i{display:block;height:100%;background:var(--accent);border-radius:99px}
 
 nav.jump{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:10px}
-nav.jump a{text-decoration:none;color:var(--muted);font-weight:600;padding:6px 10px;border-radius:8px}
+nav.jump a{text-decoration:none;color:var(--muted);font-weight:600;padding:6px 10px}
 nav.jump a:hover{background:var(--sunk);color:var(--ink)}
 
 section{display:flex;flex-direction:column;gap:14px;scroll-margin-top:16px}
@@ -88,7 +116,7 @@ section{display:flex;flex-direction:column;gap:14px;scroll-margin-top:16px}
 
 /* to-do */
 .todo{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
-.task{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--need);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.task{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--need);padding:14px 16px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .task.partial{border-left-color:var(--prog)}
 .task .what{font-weight:700}
 .task .from{font-size:.85rem;color:var(--muted)}
@@ -97,7 +125,7 @@ section{display:flex;flex-direction:column;gap:14px;scroll-margin-top:16px}
 /* requirements */
 .cat{display:flex;flex-direction:column;gap:10px}
 .cat>h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-family:var(--body)}
-details.req{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+details.req{background:var(--surface);border:1px solid var(--line)}
 details.req>summary{list-style:none;cursor:pointer;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
 details.req>summary::-webkit-details-marker{display:none}
 details.req>summary .t{font-weight:700;font-size:1.05rem}
@@ -116,27 +144,27 @@ details.req[open]>summary .chev{transform:rotate(90deg)}
 .subreq .st{font-weight:600}
 .subreq .rule{font-size:.88rem;color:var(--muted)}
 .courses{display:flex;flex-direction:column;gap:4px;margin-top:6px}
-.crow{display:grid;grid-template-columns:86px minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:.92rem;padding:4px 8px;border-radius:6px;background:var(--sunk)}
+.crow{display:grid;grid-template-columns:86px minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:.92rem;padding:4px 8px;background:var(--sunk)}
 .crow .ttl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:capitalize}
 .crow.void{opacity:.55}
 .crow.void .ttl{text-decoration:line-through}
-.grade{font-family:var(--mono);font-size:.8rem;font-weight:600;padding:1px 7px;border-radius:5px;min-width:3.2em;text-align:center}
+.grade{font-family:var(--mono);font-size:.8rem;font-weight:600;padding:1px 7px;min-width:3.2em;text-align:center}
 .g-good{background:var(--done-soft);color:var(--done)}
 .g-mid{background:var(--prog-soft);color:var(--prog)}
 .g-low{background:var(--need-soft);color:var(--need)}
-.g-ip{background:var(--accent-soft);color:var(--accent)}
+.g-ip{background:var(--prog-soft);color:var(--prog)}
 .g-tr{background:var(--sunk);color:var(--muted);border:1px solid var(--line)}
 .when{font-size:.8rem;color:var(--muted);white-space:nowrap}
 .needline{font-weight:600;color:var(--need);font-size:.92rem;margin-top:4px}
 .opts{margin-top:8px;display:flex;flex-direction:column;gap:8px}
-.opts input{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:260px;width:100%}
+.opts input{font:inherit;padding:6px 10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);max-width:260px;width:100%}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{font-family:var(--mono);font-size:.78rem;padding:3px 8px;border-radius:6px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.chip{font-family:var(--mono);font-size:.78rem;padding:3px 8px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
 .morebtn{font-size:.85rem;padding:3px 10px;align-self:flex-start}
 
 /* history */
 .terms{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
-.term{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.term{background:var(--surface);border:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
 .term.ip{border-color:var(--accent);border-style:dashed}
 .term header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .term header b{font-family:var(--display);font-size:1.1rem}
@@ -144,7 +172,7 @@ details.req[open]>summary .chev{transform:rotate(90deg)}
 
 /* notes + glossary */
 .notes{display:flex;flex-direction:column;gap:8px}
-.note{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;gap:10px}
+.note{background:var(--surface);border:1px solid var(--line);padding:12px 14px;display:flex;gap:10px}
 .note .tag{font-weight:700;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;padding-top:2px;flex:none}
 .note.warn .tag{color:var(--prog)}
 .note.info .tag{color:var(--accent)}
@@ -153,7 +181,6 @@ details.req[open]>summary .chev{transform:rotate(90deg)}
 .gloss dt{font-family:var(--mono);font-weight:600;font-size:.85rem}
 .gloss dd{margin:0;font-size:.92rem}
 abbr[title]{text-decoration:underline dotted;cursor:help}
-footer{font-size:.85rem;color:var(--muted);max-width:75ch}
 
 @media (max-width:760px){
   .summary{grid-template-columns:minmax(0,1fr)}
@@ -163,7 +190,6 @@ footer{font-size:.85rem;color:var(--muted);max-width:75ch}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
-  :root{--bg:#fff;--surface:#fff;--sunk:#f1f3f6;color-scheme:light}
   .noprint,.drop,nav.jump,.opts input,.morebtn{display:none!important}
   .wrap{padding:0;gap:16px;max-width:none}
   details.req{break-inside:avoid}
@@ -173,26 +199,30 @@ footer{font-size:.85rem;color:var(--muted);max-width:75ch}
 }
 </style>
 
-<div class="wrap" id="app">
-  <div class="top">
-    <div class="brand"><h1>DARS Decoder</h1><span class="muted">your degree audit in plain English</span></div>
-    <div class="top-actions noprint">
-      <button id="printBtn" type="button" hidden>Save as PDF</button>
-    </div>
+<header class="site">
+  <div class="aux">Student project. Not an official Ohio University website.</div>
+  <div class="mast">
+    <span class="mark" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#fff" stroke-width="2.5"><path d="M4 8h26v22H4zM4 15h26M11 3v8M23 3v8"/><path d="m12 22 4 4 7-7"/></svg></span>
+    <span class="site-name">Academic Planner</span>
+    <nav aria-label="Tools"><a href="semester-board.html">Semester Board</a><a href="dars-decoder.html" aria-current=page>DARS Decoder</a><a href="empty-rooms.html">Empty Rooms</a></nav>
   </div>
-
+</header>
+<div class="hero"><div><h1>DARS Decoder</h1><p>Your degree audit in plain English.</p></div></div>
+<div class="wrap" id="app">
   <label class="drop" id="drop" for="file">
     <div>
       <p><b>Drop your DARS PDF here</b> or click to choose it.</p>
       <p class="lock muted">The file is read inside your browser and never uploaded anywhere.</p>
     </div>
-    <span class="btn btn-primary">Choose PDF</span>
+    <span class="btn primary">Choose PDF</span>
     <input id="file" type="file" accept="application/pdf,.pdf" hidden>
   </label>
+  <div class="noprint"><button id="printBtn" type="button" hidden>Save as PDF</button></div>
   <div id="status"></div>
   <div id="out"></div>
 </div>
 
+<footer class="site-foot"><div><p><b>Student project. Not an official Ohio University website.</b> Your official DARS report and your advisor have the final word on your degree. Files you open here are read in your browser and are not uploaded.</p></div></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
 // shared: turn pdf.js pages into logical DARS lines
@@ -400,8 +430,8 @@ function render(A){
   const ring=`<svg class="ring" viewBox="0 0 150 150" role="img" aria-label="${earned} of ${total} credit hours earned">
     <circle cx="75" cy="75" r="58" fill="none" stroke="var(--sunk)" stroke-width="16"/>
     <circle cx="75" cy="75" r="58" fill="none" stroke="var(--done)" stroke-width="16" stroke-dasharray="${f1*C} ${C}" transform="rotate(-90 75 75)"/>
-    <circle cx="75" cy="75" r="58" fill="none" stroke="var(--accent)" stroke-width="16" stroke-dasharray="${f2*C} ${C}" stroke-dashoffset="${-f1*C}" transform="rotate(-90 75 75)"/>
-    <text x="75" y="72" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="700" font-size="30" fill="var(--ink)">${Math.round(earned/total*100)}%</text>
+    <circle cx="75" cy="75" r="58" fill="none" stroke="var(--prog-line)" stroke-width="16" stroke-dasharray="${f2*C} ${C}" stroke-dashoffset="${-f1*C}" transform="rotate(-90 75 75)"/>
+    <text x="75" y="72" text-anchor="middle" font-family="Source Serif 4, serif" font-weight="700" font-size="30" fill="var(--ink)">${Math.round(earned/total*100)}%</text>
     <text x="75" y="94" text-anchor="middle" font-size="12" fill="var(--muted)">of ${total} hours</text></svg>`;
   // gpa tiles
   const gpas=[{label:'Overall GPA',gpa:S.gpa,sub:`${S.attempted} graded hours`}];
@@ -457,7 +487,7 @@ function render(A){
       <div class="ringrow">${ring}
         <div class="legend">
           <span><i class="sw" style="background:var(--done)"></i><b>${earned}</b> hours earned</span>
-          <span><i class="sw" style="background:var(--accent)"></i><b>${ip}</b> hours in progress</span>
+          <span><i class="sw" style="background:var(--prog-line)"></i><b>${ip}</b> hours in progress</span>
           <span><i class="sw" style="background:var(--sunk);border:1px solid var(--line)"></i><b>${left}</b> hours still to plan</span>
           <span class="muted">${doneU} of ${units.length} requirement parts complete or on track</span>
         </div>
@@ -495,8 +525,7 @@ function render(A){
   <section id="glossary">
     <h2>DARS glossary</h2>
     <dl class="gloss">${GLOSS.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-  </section>
-  <footer>This is an unofficial, easier-to-read view of your DARS audit. Your official DARS report and your advisor have the final word on graduation.</footer>`;
+  </section>`;
   wire();
 }
 function reqCard(r,id){
