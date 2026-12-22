@@ -685,8 +685,17 @@ function isResident(){ return (state.prefs?.residency??'res')==='res'; }
 /* ---------- double counting: a course in a requirement's list counts there too (e.g. CS 4560 -> Capstone, Learning & Doing) ---------- */
 const slotCodes=sl=>new Set(sl.options.flatMap(o=>o.split(' OR ')));
 function slotCover(sl,st=state){ const codes=slotCodes(sl); return Object.values(st.cards).filter(c=>!c.spot&&(c.slot===sl.id||(codes.has(c.code)&&!c.locked))); }
+// OU lists American Civic Literacy on every bachelor's DARS, but only students graduating in Spring 2030 or later need it:
+// https://www.ohio.edu/student-success/advising/find-advisor/american-civic-literacy-faq
+const CIVIC_FROM='Spring 2030';
+const isCivic=sl=>/Civic Literacy/i.test(sl.id);
+// last semester with anything in it, ignoring the civic literacy spot itself
+function planFinish(st=state){ return Object.values(st.cards).filter(c=>c.term&&c.term!=='Before OU'&&!(c.spot&&/Civic Literacy/i.test(c.slot))).map(c=>c.term).sort((a,b)=>termOrder(b)-termOrder(a))[0]||st.current; }
+let civicForced=null; // set while a starter schedule is being built, when the finish isn't known yet
+function civicNeeded(st=state){ return civicForced??termOrder(planFinish(st))>=termOrder(CIVIC_FROM); }
 // how many more classes a requirement needs; "9 HOURS" with no course count is treated as 3-credit classes
 function slotLeft(sl,st=state){
+  if(isCivic(sl)&&!civicNeeded(st)) return 0;
   const placed=slotCover(sl,st).filter(c=>c.term), n=sl.needs.match(/(\d+)\s*(COURSES?|CRSE)/), h=sl.needs.match(/([\d.]+)\s*HOURS?/);
   if(!n&&h) return Math.max(0,Math.ceil((+h[1]-placed.reduce((a,c)=>a+(+c.credits||0),0))/3));
   return Math.max(0,(n?+n[1]:1)-placed.length);
@@ -801,6 +810,7 @@ function render(){
   const groups={}; unplaced.forEach(c=>{(groups[c.req||'Added by you']??=[]).push(c)});
   tray.innerHTML=Object.entries(groups).map(([g,list])=>`<div class="reqgroup"><h3>${esc(g)}<button type="button" class="reclink" data-rec="${esc(g)}">Recommend</button></h3>${list.map(cardHtml).join('')}</div>`).join('')+
     state.slots.map((s,i)=>{const cov=slotCover(s), placed=cov.filter(c=>c.term), pending=cov.filter(c=>!c.term), held=cards.filter(c=>c.spot&&c.slot===s.id), done=slotDone(s);
+      if(isCivic(s)&&!placed.length&&!civicNeeded()) return `<div class="reqgroup"><h3>${esc(s.label)}</h3><div class="slot"><span>Not needed for this plan</span><span class="muted">Only for students graduating in ${CIVIC_FROM} or later. This plan finishes in ${esc(planFinish())}.</span></div></div>`;
       return `<div class="reqgroup"><h3>${esc(s.label)}${done?'':`<button type="button" class="reclink" data-rec="${esc(s.label)}">Recommend</button>`}</h3><div class="slot ${done?'covered':''}">
       ${done?`<span class="ok">✓ Covered by ${placed.map(c=>`${esc(c.code)} (${esc(c.term)})`).join(', ')}</span>`:`<span>${esc(humanNeeds(s.needs))}${placed.length?` · ${placed.length} planned: ${placed.map(c=>esc(c.code)).join(', ')}`:''}</span>`}
       ${!done&&held.length?`<span class="muted">Spot held in ${[...new Set(held.map(c=>c.term))].map(esc).join(', ')}</span>`:''}
@@ -1223,7 +1233,8 @@ function evenOut(last,hoursBy,load,reqOf){
 }
 // Fills each coming fall and spring in turn: required classes first, then spots for requirements with a choice.
 // Only places what isn't on the board yet, so it never moves something the student placed.
-function buildStarter(){
+function buildStarter(withCivic=false){
+  const undo=JSON.stringify(state); civicForced=withCivic;
   const todo=()=>Object.values(state.cards).filter(c=>!c.term&&!c.locked&&!c.spot);
   const reqOf=code=>parseReq(offer[code]?.r||'');
   const load=t=>Object.values(state.cards).filter(c=>c.term===t).reduce((a,c)=>a+(+c.credits||0),0);
@@ -1265,6 +1276,9 @@ function buildStarter(){
     if(!todo().length&&!slots.some(sl=>owed(sl)>0)&&freeLeft()<=0) break;
   }
   if(last) evenOut(last,hoursBy,load,reqOf);
+  civicForced=null;
+  if(!withCivic&&state.slots.some(isCivic)&&civicNeeded()){ state=JSON.parse(undo); buildStarter(true); return; } // finishes late enough to need it, so plan again with it
+  trimSpots(state);
   for(let t=state.current;last&&t!==last;){ t=nextTerm(t,false); if(!state.cols.includes(t)) state.cols.push(t); }
   state.cols.sort((a,b)=>a==='Before OU'?-1:b==='Before OU'?1:termOrder(a)-termOrder(b));
   persist(); render();
@@ -1294,7 +1308,7 @@ async function importPdf(f){
 function setWho(){ const s=audit?.student||{}; const n=(s.name||'').split(',').map(x=>x.trim()).reverse().join(' ').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()); $('#who').textContent=[n,s.program].filter(Boolean).join(' · ')+(isSample?' (sample)':''); }
 if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 $('#file').addEventListener('change',e=>{ if(e.target.files[0]){ isSample=false; importPdf(e.target.files[0]); } });
-$('#buildPlan').addEventListener('click',buildStarter);
+$('#buildPlan').addEventListener('click',()=>buildStarter());
 $('#refresh').addEventListener('click',()=>refreshAll(true));
 $('#exportBtn').addEventListener('click',()=>{
   const data={app:'semester-board',version:1,exported:new Date().toISOString(),sample:isSample,audit,state,week:{open:weekOpen(),pos:weekPos}};

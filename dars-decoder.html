@@ -504,6 +504,7 @@ function render(A){
         <span class="from">${esc(s&&!/^Complete/.test(s.title)?r.title:r.category)}</span>
         <span class="what">${esc(!s||/^Complete/.test(s.title)?r.title+(s&&r.subs.length>1?` (part ${s.num})`:''):s.title)}</span>
         <span class="need">${esc(humanNeeds(s?s.needs:r.needs)||'See details')}${s&&s.options.length?` <span class="muted">· ${s.options.length} options</span>`:''}</span>
+        ${/Civic Literacy/i.test(r.title)?'<span class="muted">Only needed if you graduate in Spring 2030 or later.</span>':''}
       </div>`).join('')||'<p>Nothing left. You\'re done!</p>'}</div>
   </section>
 
