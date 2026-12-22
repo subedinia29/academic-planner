@@ -150,7 +150,7 @@ body{font-size:15px;line-height:1.45}
 .card .chk{font-size:.72rem;display:flex;gap:4px;align-items:center;color:var(--muted)}
 .card.dragging{opacity:.4}
 .board.focus .card:not(.hl){opacity:.28}
-.board.focus path:not(.hl){opacity:.08}
+.board.focus path[data-from]:not(.hl){opacity:.08}
 .card.hl{box-shadow:0 0 0 2px var(--accent)}
 .card .grade{font-family:var(--mono);font-size:.72rem;font-weight:600}
 
@@ -160,7 +160,7 @@ body{font-size:15px;line-height:1.45}
 .build{width:100%;margin-top:8px}
 html.hide-money [data-financial-content]{display:none!important}
 svg#arrows{position:absolute;left:0;top:0;pointer-events:none;z-index:1;overflow:visible}
-svg#arrows path{fill:none;stroke-width:2;transition:opacity .15s}
+svg#arrows path[data-from]{fill:none;stroke-width:2;transition:opacity .15s}
 .a-ok{stroke:var(--arrow)}
 .a-done{stroke:var(--done)}
 .a-bad{stroke:var(--need)}
@@ -259,8 +259,8 @@ body.sug-open .week:not([style*="left"]){right:calc(392px + env(safe-area-inset-
       <header>
         <h2 style="font-size:1.05rem">Still to place</h2>
         <div class="key" style="margin-top:6px">
-          <span><svg width="30" height="8"><path d="M1 4h28" stroke="var(--arrow)" stroke-width="2"/></svg> prereq</span>
-          <span><svg width="30" height="8"><path d="M1 4h28" stroke="var(--arrow)" stroke-width="2" stroke-dasharray="6 5"/></svg> can be concurrent</span>
+          <span><svg width="34" height="10"><path d="M1 5h24" stroke="var(--arrow)" stroke-width="2"/><path d="M24 0l10 5-10 5z" fill="var(--arrow)"/></svg> prereq</span>
+          <span><svg width="34" height="10"><path d="M1 5h24" stroke="var(--arrow)" stroke-width="2" stroke-dasharray="6 5"/><path d="M24 0l10 5-10 5z" fill="var(--arrow)"/></svg> can be concurrent</span>
         </div>
         <button type="button" id="buildPlan" class="build" hidden>Build starter schedule</button>
         <div id="banner" style="margin-top:8px"></div>
@@ -844,7 +844,7 @@ function drawArrows(){
       paths+=`<path d="${d}" class="${cls} ${a.conc?'a-conc':''}" data-from="${esc(a.course)}" data-to="${esc(c.code)}" marker-end="url(#m-${cls})"/>`;
     }
   }
-  const mk=(id,color)=>`<marker id="m-${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(${color})" stroke="none"/></marker>`;
+  const mk=(id,color)=>`<marker id="m-${id}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(${color})" stroke="none"/></marker>`;
   svg.innerHTML=`<defs>${mk('a-ok','--arrow')}${mk('a-done','--done')}${mk('a-bad','--need')}</defs>${paths}`;
 }
 function chain(code){
