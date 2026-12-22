@@ -1,0 +1,989 @@
+<title>Semester Board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: requirement tray on the left, horizontally scrolling semester columns on the right, prereq arrows drawn over the board */
+:root{
+  --bg:#f3f5f8; --surface:#ffffff; --sunk:#e9edf3; --ink:#18202c; --muted:#5b6676; --line:#d6dce5;
+  --accent:#2d4bd1; --accent-soft:#e4e9fc; --conc:#7a3fc2;
+  --done:#1d7f4a; --done-soft:#dff2e7; --prog:#a76a0c; --prog-soft:#fbefd9; --need:#b83a26; --need-soft:#fbe3de; --arrow:#8a94a6;
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --body:"Source Sans 3",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#10141b; --surface:#171d27; --sunk:#1e2632; --ink:#e7ebf1; --muted:#9aa5b5; --line:#2b3442;
+  --accent:#8ea2ff; --accent-soft:#232c4d; --conc:#c49bff;
+  --done:#5fcf8f; --done-soft:#17301f; --prog:#f0b75a; --prog-soft:#36290f; --need:#f2836f; --need-soft:#3a1d18; --arrow:#6c7685; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10141b; --surface:#171d27; --sunk:#1e2632; --ink:#e7ebf1; --muted:#9aa5b5; --line:#2b3442;
+  --accent:#8ea2ff; --accent-soft:#232c4d; --conc:#c49bff;
+  --done:#5fcf8f; --done-soft:#17301f; --prog:#f0b75a; --prog-soft:#36290f; --need:#f2836f; --need-soft:#3a1d18; --arrow:#6c7685; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;margin:0}
+h1,h2,h3{font-family:var(--display);margin:0;line-height:1.15;text-wrap:balance}
+button,.btn{font:inherit;font-weight:600;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:6px 12px;cursor:pointer}
+button:hover,.btn:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible,.card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.code{font-family:var(--mono);font-weight:600;font-size:.82rem;white-space:nowrap}
+.muted{color:var(--muted)}
+
+.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px;gap:12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.brand h1{font-size:1.3rem}
+.stats{display:flex;gap:14px;flex-wrap:wrap;font-size:.9rem}
+.stats b{font-variant-numeric:tabular-nums}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.key{display:flex;gap:12px;flex-wrap:wrap;font-size:.82rem;color:var(--muted);align-items:center}
+.key svg{vertical-align:middle}
+
+.main{display:grid;grid-template-columns:280px minmax(0,1fr);gap:12px;min-height:0}
+.tray{background:var(--surface);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:0}
+.tray header{padding:12px 14px;border-bottom:1px solid var(--line)}
+.tray .list{overflow:auto;padding:10px;display:flex;flex-direction:column;gap:12px;flex:1}
+.tray.drop-ok{outline:2px dashed var(--accent);outline-offset:-4px}
+.reqgroup{display:flex;flex-direction:column;gap:6px}
+.reqgroup h3{font-family:var(--body);font-size:.76rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.slot{border:1px dashed var(--line);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;font-size:.85rem}
+.slot .row{display:flex;gap:6px}
+.slot input{flex:1;min-width:0;font-size:.85rem}
+
+.boardwrap{overflow:auto;min-height:0;border-radius:12px;position:relative}
+.board{position:relative;display:flex;gap:14px;align-items:flex-start;padding:2px 2px 24px;min-height:100%;width:max-content}
+.col{width:220px;flex:none;background:var(--sunk);border-radius:12px;display:flex;flex-direction:column;min-height:300px;border:2px solid transparent}
+.col.past{opacity:.92}
+.col.current{border-color:var(--prog-soft)}
+.col.drop-ok{border-color:var(--accent);background:var(--accent-soft)}
+.col.drop-bad{border-color:var(--need);background:var(--need-soft)}
+.col header{padding:10px 12px 6px;display:flex;flex-direction:column;gap:2px}
+.col header .t{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.col header b{font-family:var(--display);font-size:1.05rem}
+.fees{display:flex;flex-direction:column;gap:1px;font-size:.76rem;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 8px;margin:2px 0 4px}
+.frow{display:flex;justify-content:space-between;gap:8px;color:var(--muted)}
+.frow b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
+.frow.tot{border-top:1px solid var(--line);margin-top:2px;padding-top:2px;color:var(--ink);font-weight:700}
+.frow.tot b{font-weight:700}
+.frow.run b{font-weight:600;color:var(--accent)}
+.frow.save{align-items:center;padding-bottom:3px;margin-bottom:2px;border-bottom:1px dashed var(--line)}
+.frow.save span{color:var(--accent);font-weight:600;display:flex;align-items:center}
+.frow.save input{width:5.5em;font-size:.76rem;padding:1px 4px;text-align:right;color:var(--accent);font-variant-numeric:tabular-nums}
+.frow.savin b,.frow.savout b{color:var(--accent)}
+.frow.savout{font-size:.72rem}
+.fees.skipped .frow.save,.fees.skipped .frow.savin,.fees.skipped .frow.savout{opacity:1;text-decoration:none}
+.frow.sch{align-items:center}
+.frow.sch span{color:var(--done);font-weight:600;display:flex;align-items:center}
+.frow.sch input{width:5.5em;font-size:.76rem;padding:1px 4px;text-align:right;color:var(--done);font-variant-numeric:tabular-nums}
+.addcls{display:flex;gap:4px;margin-top:2px}
+.addcls input{flex:1;min-width:0;font-size:.78rem;padding:4px 6px;background:transparent;border-style:dashed}
+.addcls button{font-size:.75rem;padding:3px 8px}
+.slot.covered{border-style:solid;border-color:var(--done);background:var(--done-soft)}
+.slot .ok{color:var(--done);font-weight:600}
+.frow.sch .lbl{color:var(--muted);font-weight:400}
+.fees .left{background:var(--done-soft);border-radius:6px;padding:3px 6px;margin-top:3px;display:flex;flex-direction:column;gap:1px}
+.fees .left b.ok{color:var(--done)}
+.frow.inc{justify-content:flex-start;cursor:pointer;font-size:.72rem}
+.frow.inc input{margin:0 4px 0 0;vertical-align:-2px}
+.fees.skipped .frow:not(.inc):not(.run):not(.sch):not(.save):not(.savin):not(.savout){opacity:.45;text-decoration:line-through}
+.feewarn{color:var(--prog);font-size:.72rem}
+.col header .meta{font-size:.78rem;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+.tag{font-size:.7rem;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--surface);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
+.tag.posted{color:var(--done);border-color:var(--done)}
+.tag.heavy{color:var(--need);border-color:var(--need)}
+.col .cards{display:flex;flex-direction:column;gap:8px;padding:6px 10px 12px;flex:1}
+.col .rm{font-size:.75rem;padding:1px 6px;border-radius:6px}
+.addcol{width:150px;flex:none;display:flex;flex-direction:column;gap:6px}
+
+.card{position:relative;z-index:2;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--arrow);border-radius:9px;padding:7px 9px;display:flex;flex-direction:column;gap:3px;cursor:grab;user-select:none;transition:opacity .15s, box-shadow .15s}
+.card:active{cursor:grabbing}
+.card .l1{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.card .ttl{font-size:.83rem;line-height:1.25}
+.card .sec{font-size:.75rem;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.card select{font-size:.75rem;padding:2px 4px;max-width:100%}
+.card .badges{display:flex;gap:4px;flex-wrap:wrap}
+.b{font-size:.68rem;font-weight:700;padding:1px 6px;border-radius:5px}
+.b.warn{background:var(--need-soft);color:var(--need)}
+.b.info{background:var(--sunk);color:var(--muted)}
+.b.ok{background:var(--done-soft);color:var(--done)}
+.card.done{border-left-color:var(--done);background:var(--done-soft)}
+.card.ip{border-left-color:var(--prog);background:var(--prog-soft)}
+.card.planned{border-left-color:var(--accent)}
+.card.bad{border-left-color:var(--need)}
+.card.locked{cursor:default}
+.card .chk{font-size:.72rem;display:flex;gap:4px;align-items:center;color:var(--muted)}
+.card.dragging{opacity:.4}
+.board.focus .card:not(.hl){opacity:.28}
+.board.focus path:not(.hl){opacity:.08}
+.card.hl{box-shadow:0 0 0 2px var(--accent)}
+.card .grade{font-family:var(--mono);font-size:.72rem;font-weight:600}
+
+svg#arrows{position:absolute;left:0;top:0;pointer-events:none;z-index:1;overflow:visible}
+svg#arrows path{fill:none;stroke-width:2;transition:opacity .15s}
+.a-ok{stroke:var(--arrow)}
+.a-done{stroke:var(--done)}
+.a-bad{stroke:var(--need)}
+.a-conc{stroke-dasharray:6 5}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));max-width:min(560px,calc(100% - 32px));padding:12px 16px;border-radius:10px;font-weight:600;z-index:50;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.toast.err{background:var(--need);color:var(--surface)}
+.toast.ok{background:var(--ink);color:var(--bg)}
+.banner{font-size:.85rem;padding:6px 10px;border-radius:8px;background:var(--prog-soft);color:var(--prog);font-weight:600}
+
+/* week view */
+.week{position:fixed;z-index:40;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(520px,calc(100vw - 32px));height:min(430px,calc(100vh - 32px));min-width:300px;min-height:180px;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.22);resize:both;overflow:hidden}
+.week.min{height:auto!important;min-height:0;resize:none;width:auto!important;min-width:0}
+.weekbar{padding:8px 10px 8px 12px;cursor:move;touch-action:none;border-bottom:1px solid var(--line);gap:8px!important}
+.week.min .weekbar{border-bottom:0}
+.weekbar h2{font-size:.98rem!important}
+.weekbar select{font-size:.8rem;padding:2px 4px}
+.weekbar button{padding:3px 9px;font-size:.82rem}
+.week #weekMeta{font-size:.78rem;flex-basis:100%;order:5}
+.week.min #weekMeta,.week.min .unsched.semlabel{display:none}
+.weekbody{overflow:auto;padding:8px 10px 10px;display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}
+.week.min .weekbody{display:none}
+.weekhead{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.weekhead h2{font-size:1.15rem}
+.wgridwrap{overflow-x:auto}
+.wgrid{display:grid;grid-template-columns:38px repeat(5,minmax(54px,1fr));position:relative}
+.wgrid .dh{font-weight:700;font-size:.74rem;padding:4px 6px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:3}
+.wgrid .hours{position:relative}
+.wgrid .hours span{position:absolute;right:4px;font-size:.64rem;color:var(--muted);transform:translateY(-50%);font-variant-numeric:tabular-nums}
+.wgrid .day{position:relative;border-left:1px solid var(--line);background-image:linear-gradient(var(--line) 1px,transparent 1px);background-size:100% var(--hr)}
+.blk{position:absolute;left:2px;right:2px;border-radius:6px;padding:2px 4px;font-size:.66rem;line-height:1.2;overflow:hidden;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 16%,var(--surface));color:var(--ink)}
+.blk b{font-family:var(--mono);font-size:.66rem}
+.blk.clash{outline:2px solid var(--need)}
+.unsched{font-size:.88rem;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+/* suggestions panel */
+.sug{min-height:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.main.with-sug{grid-template-columns:280px minmax(0,1fr) 360px}
+body.sug-open .week:not([style*="left"]){right:calc(392px + env(safe-area-inset-right,0px))}
+.sug header{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.sug header h2{font-size:1rem}
+#sugBody{overflow:auto;padding:10px 12px 14px;display:flex;flex-direction:column;gap:10px}
+.sfilters{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:.8rem;align-items:center}
+.sfilters select,.sfilters input{font-size:.8rem;padding:2px 4px}
+.sreqchip{font-size:.8rem;font-weight:600;background:var(--accent-soft);color:var(--accent);border-radius:8px;padding:3px 4px 3px 10px;display:flex;justify-content:space-between;align-items:center}
+.sreqchip button{padding:0 6px;font-size:.75rem}
+.stier{display:flex;flex-direction:column;gap:6px}
+.stier h3{font-size:.85rem;font-family:var(--body);text-transform:uppercase;letter-spacing:.06em}
+.stier p{margin:0;font-size:.76rem}
+.sitem{border:1px solid var(--line);border-radius:9px;padding:7px 9px;display:flex;flex-direction:column;gap:2px;font-size:.82rem}
+.sitem:hover{border-color:var(--accent);background:var(--accent-soft)}
+.sitem .l1{display:flex;justify-content:space-between;align-items:center}
+.sitem .l1 button{padding:2px 10px;font-size:.78rem}
+.sitem .ttl{text-transform:capitalize}
+.sitem .sreq{font-size:.72rem}
+.sitem .stime{font-size:.76rem;font-family:var(--mono)}
+.blk.ghost{background:transparent;border:2px dashed var(--accent);color:var(--accent);z-index:2}
+.sugbtn{font-size:.72rem;padding:1px 8px;border-radius:6px}
+.reclink{font-size:.7rem;padding:0 6px;margin-left:6px;text-transform:none;letter-spacing:0;font-weight:600;border-radius:6px;vertical-align:middle}
+
+@media (max-width:760px){
+  .app{height:auto}
+  .main,.main.with-sug{grid-template-columns:minmax(0,1fr)}
+  .sug{max-height:70vh}
+  .tray .list{max-height:300px}
+  .boardwrap{max-height:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="app">
+  <div class="top">
+    <div class="brand"><h1>Semester Board</h1><span class="muted" id="who"></span></div>
+    <div class="stats" id="stats"></div>
+    <div class="actions">
+      <label class="btn" for="file">Import DARS PDF<input id="file" type="file" accept="application/pdf,.pdf" hidden></label>
+      <select id="residency" aria-label="Tuition rate" data-financial-content><option value="res">Ohio resident</option><option value="non">Non-resident</option></select>
+      <button type="button" id="financeVisibilityToggle" aria-label="Toggle financial info visibility" aria-pressed="false">Hide financial info</button>
+      <button type="button" id="refresh">Refresh schedules</button>
+      <button type="button" id="exportBtn">Export plan</button>
+      <label class="btn" for="importPlan">Import plan<input id="importPlan" type="file" accept="application/json,.json" hidden></label>
+      <button type="button" id="reset">Reset plan</button>
+    </div>
+  </div>
+  <div class="main">
+    <aside class="tray" id="tray">
+      <header>
+        <h2 style="font-size:1.05rem">Still to place</h2>
+        <div class="key" style="margin-top:6px">
+          <span><svg width="30" height="8"><path d="M1 4h28" stroke="var(--arrow)" stroke-width="2"/></svg> prereq</span>
+          <span><svg width="30" height="8"><path d="M1 4h28" stroke="var(--arrow)" stroke-width="2" stroke-dasharray="6 5"/></svg> can be concurrent</span>
+        </div>
+        <div id="banner" style="margin-top:8px"></div>
+      </header>
+      <div class="list" id="trayList"></div>
+    </aside>
+    <div class="boardwrap" id="boardwrap">
+      <div class="board" id="board"><svg id="arrows"></svg></div>
+    </div>
+    <aside class="sug" id="sug" hidden aria-label="Suggestions">
+  <header><h2>Suggestions</h2><button type="button" id="sugClose" aria-label="Close suggestions">✕</button></header>
+  <div id="sugBody"></div>
+</aside>
+  </div>
+  <section class="week min" id="week" aria-label="Week view">
+    <div class="weekhead weekbar">
+      <h2 id="weekTitle">Week view</h2>
+      <label class="unsched semlabel"><select id="weekTerm" aria-label="Semester to show"></select></label>
+      <span class="muted" id="weekMeta"></span>
+      <button type="button" id="weekToggle" aria-expanded="false">Open ▲</button>
+    </div>
+    <div class="weekbody">
+      <div class="wgridwrap"><div class="wgrid" id="wgrid"></div></div>
+      <div class="unsched" id="weekExtra"></div>
+    </div>
+  </section>
+</div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+/*LINES*/
+/*PARSE*/
+const SNAPSHOT=/*OFFER*/;
+</script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const API='https://ais.kube.ohio.edu/api/course-offerings';
+const LS='semester-board-v1';
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+
+/* ---------- terms ---------- */
+const SEASONS={Spring:1,Summer:2,Fall:3};
+function termKey(season,year){return `${season} ${year}`}
+function parseTerm(k){const [s,y]=k.split(' ');return {season:s,year:+y,order:+y*10+SEASONS[s]}}
+function strm(k){const {season,year}=parseTerm(k);const ay=season==='Fall'?year+1:year;return '2'+String(ay).slice(2)+({Fall:1,Spring:5,Summer:7}[season])}
+function nextTerm(k,withSummer){const {season,year}=parseTerm(k);if(season==='Fall')return termKey('Spring',year+1);if(season==='Spring')return withSummer?termKey('Summer',year):termKey('Fall',year);return termKey('Fall',year)}
+
+/* ---------- state ---------- */
+let audit=null;          // parsed DARS
+let offer={};            // code -> {t,r,cr,s:{strm:[sections]}}
+let fetched=new Set(SNAPSHOT.f||[]);
+let posted=new Set(['2261','2265','2267','2271','2275']);
+let state=null;          // {cols:[termKey], cards:{code:{...}}, slots:{}}
+Object.assign(offer,SNAPSHOT.o||{});
+
+// what the board uses until a DARS is imported
+const emptyAudit=()=>({student:{},summary:{},groups:[],requirements:[],history:[]});
+const hasAudit=()=>!!audit?.requirements?.length;
+function termToday(){ const d=new Date(), m=d.getMonth(); return termKey(m<4?'Spring':m<7?'Summer':'Fall',d.getFullYear()); }
+
+function buildFromAudit(A,prev){
+  const cards={}, cols=new Set(), slots=[];
+  let currentTerm=null;
+  for(const c of A.history){
+    if(c.status==='void'||c.status==='pl') continue;
+    const term=c.termKind==='term'?c.termLabel:'Before OU';
+    if(c.status==='ip') currentTerm=term;
+    cols.add(term);
+    cards[c.code]={code:c.code,title:c.title,credits:c.credits,term,kind:c.status==='ip'?'ip':'done',grade:c.grade,locked:true};
+  }
+  // needed courses
+  for(const r of A.requirements){
+    for(const s of r.subs){
+      if(!(s.status==='needed'||s.status==='partial')) continue;
+      const n=+((s.needs.match(/(\d+)\s*(COURSES?|CRSE)/)||[])[1]||0);
+      const opts=[...new Set(s.options.flatMap(o=>o.split(/\s+OR\s+/)).map(o=>o.trim()).filter(o=>/^[A-Z]{1,4}\d? \d{4}[A-Z]?$/.test(o)))];
+      const label=/^Complete/.test(s.title)?r.title+(r.subs.length>1?` (part ${s.num})`:''):s.title;
+      if(n&&opts.length&&opts.length<=n){
+        for(const o of opts) if(!cards[o]) cards[o]={code:o,title:offer[o]?.t||'',credits:offer[o]?.cr||3,term:null,kind:'planned',req:label};
+      } else {
+        slots.push({id:r.title+'#'+s.num,label,needs:s.needs,options:opts});
+      }
+    }
+  }
+  if(!currentTerm){const t=[...cols].filter(c=>c!=='Before OU').sort((a,b)=>parseTerm(a).order-parseTerm(b).order).pop();currentTerm=t||termToday();}
+  const ordered=[...cols].sort((a,b)=>a==='Before OU'?-1:b==='Before OU'?1:parseTerm(a).order-parseTerm(b).order);
+  let t=currentTerm; const future=[];
+  for(let i=0;i<4;i++){t=nextTerm(t,false);future.push(t);}
+  const st={cols:[...ordered,...future],current:currentTerm,cards,slots,sections:{}};
+  if(prev){ // keep user placements
+    for(const [code,c] of Object.entries(prev.cards)){
+      if(c.locked) continue;
+      if(st.cards[code]&&!st.cards[code].locked){st.cards[code].term=c.term;st.cards[code].markedDone=c.markedDone;}
+      else if(!st.cards[code]&&c.userAdded) st.cards[code]=c;
+    }
+    for(const col of prev.cols) if(!st.cols.includes(col)) st.cols.push(col);
+    st.cols.sort((a,b)=>a==='Before OU'?-1:b==='Before OU'?1:parseTerm(a).order-parseTerm(b).order);
+    st.sections=prev.sections||{};
+  }
+  return st;
+}
+function persist(){save(LS,{state,audit,sample:isSample})}
+
+/* ---------- prereq parsing ---------- */
+const reqCache={};
+function parseReq(text){
+  if(text in reqCache) return reqCache[text];
+  let t=(text||'').split(/WARNING/i)[0];
+  const toks=[]; let lastSubj=null; const re=/\(|\)|\band\b|\bor\b|([A-Z]{2,4})\s+(\d{3}[0-9A-Z]?)\b|\b(\d{3}[0-9A-Z]?)\b|concurrent|[^()\s]+/gi; let m;
+  while(m=re.exec(t)){
+    const w=m[0];
+    if(w==='('||w===')') toks.push(w);
+    else if(/^and$/i.test(w)) toks.push('AND');
+    else if(/^or$/i.test(w)) toks.push('OR');
+    else if(/^concurrent$/i.test(w)) toks.push('CONC');
+    else if(m[1]){lastSubj=m[1].toUpperCase();toks.push({c:`${lastSubj} ${m[2].toUpperCase()}`});}
+    else if(m[3]&&lastSubj) toks.push({c:`${lastSubj} ${m[3].toUpperCase()}`});
+    else toks.push({x:w});
+  }
+  // merge consecutive non-course words into one atom
+  const T=[]; for(const k of toks){ if(k.x&&T.length&&T[T.length-1].x) T[T.length-1].x+=' '+k.x; else T.push(k);}
+  let i=0;
+  // catalog prereqs read left to right: "A or B and C" means (A or B) and C
+  function expr(){ let left=atom();
+    while(i<T.length&&T[i]!==')'){ let op='and'; if(T[i]==='AND'||T[i]==='OR'){ op=T[i]==='OR'?'or':'and'; i++; } if(i>=T.length||T[i]===')') break; const right=atom();
+      left=left[op]?{[op]:[...left[op],right]}:{[op]:[left,right]}; }
+    return left; }
+  function atom(){
+    const k=T[i++];
+    if(k==='('){const e=expr(); if(T[i]===')')i++; return e;}
+    if(k&&k.c){ return {course:k.c}; }
+    if(k&&k.x){ if(/^sr\b|senior/i.test(k.x)) return {senior:true}; if(/^jr\b|junior/i.test(k.x)) return {junior:true}; return {other:k.x}; }
+    if(k==='CONC') return {other:'concurrent'};
+    return {other:''};
+  }
+  let e; try{ e=T.length?expr():null; }catch(err){ e=null; }
+  // attach concurrency: "X or concurrent" -> X allows same term
+  function fix(n){ if(!n) return n;
+    if(n.or){ const idx=n.or.findIndex(x=>x.other==='concurrent'); if(idx>0&&n.or[idx-1].course){ n.or[idx-1].conc=true; n.or.splice(idx,1);} n.or=n.or.map(fix); if(n.or.length===1) return n.or[0]; }
+    if(n.and) n.and=n.and.map(fix);
+    return n; }
+  e=fix(e);
+  return reqCache[text]=e;
+}
+function courseAtoms(e,out=[]){ if(!e) return out; if(e.course) out.push(e); (e.or||e.and||[]).forEach(x=>courseAtoms(x,out)); return out; }
+function termOrder(term){ return term==='Before OU'?0:parseTerm(term).order }
+// returns 'ok' | 'missing' | 'bad'
+function evalReq(e,term){
+  if(!e) return 'ok';
+  if(e.course){
+    const c=state.cards[e.course];
+    if(!c||!c.term) return 'missing';
+    const a=termOrder(c.term), b=termOrder(term);
+    if(a<b) return 'ok';
+    if(a===b&&e.conc) return 'ok';
+    return 'bad';
+  }
+  if(e.senior||e.junior) return 'ok';
+  if(e.other!==undefined) return 'ok';
+  const r=(e.or||e.and).map(x=>evalReq(x,term));
+  if(e.or) return r.includes('ok')?'ok':r.includes('bad')?'bad':'missing';
+  return r.includes('bad')?'bad':r.includes('missing')?'missing':'ok';
+}
+function explainBad(e,term){
+  const bad=[]; (function walk(n){ if(!n||evalReq(n,term)==='ok') return; if(n.course){ bad.push(n); return;}
+    if(n.or){ const real=n.or.filter(x=>courseAtoms(x).some(a=>state.cards[a.course]||offer[a.course])); (real.length?real:n.or).slice(0,1).forEach(walk); return; }
+    n.and.forEach(walk); })(e);
+  return bad.map(a=>`${a.course}${a.conc?' (can be same term)':''}`).join(', ');
+}
+
+/* ---------- offerings ---------- */
+function sectionsFor(code,term){ const o=offer[code]; return o&&o.s[strm(term)]||[]; }
+const brickOf=label=>((label||'').match(/\(([A-Z]{2,5})\)/)||[])[1];
+function scheduleKnown(code,term){ const s=strm(term); if(!posted.has(s)) return false; if(fetched.has(s+':'+code.split(' ')[0])) return true;
+  return (state?.slots||[]).some(sl=>{const b=brickOf(sl.label); return b&&fetched.has(s+':@'+b)&&sl.options.some(o=>o.split(' OR ').includes(code));}); }
+function pattern(code){
+  const o=offer[code]; if(!o) return '';
+  const seasons=new Set(Object.keys(o.s).map(s=>({1:'Fall',5:'Spring',7:'Summer'}[s.slice(-1)])));
+  if(seasons.has('Fall')&&seasons.has('Spring')) return 'Fall & Spring';
+  return [...seasons].join(' & ')+' only';
+}
+const toMin=t=>{if(!t||t==='None')return null;const [h,m]=t.split(':').map(Number);return h*60+m};
+const fmt=t=>{const m=toMin(t);if(m==null)return '';let h=Math.floor(m/60),mm=m%60;const ap=h>=12?'p':'a';h=h%12||12;return `${h}:${String(mm).padStart(2,'0')}${ap}`};
+const dayset=d=>new Set((d||'').match(/Tu|Th|Sa|Su|M|W|F/g)||[]);
+function meetOverlap(a,b){ const A=dayset(a[0]),B=dayset(b[0]); if(![...A].some(d=>B.has(d))) return false; const s1=toMin(a[1]),e1=toMin(a[2]),s2=toMin(b[1]),e2=toMin(b[2]); if(s1==null||s2==null) return false; return s1<e2&&s2<e1; }
+function chosenMeetings(code,term){
+  const secs=sectionsFor(code,term); const pick=state.sections[code+'@'+term]||{}; const out=[];
+  for(const comp of new Set(secs.map(s=>s[0]))){ const s=secs.find(x=>x[0]===comp&&x[1]===pick[comp]); if(s) s[2].forEach(m=>out.push({m,code,comp})); }
+  return out;
+}
+// pick sections for code in term avoiding conflicts with others; returns {pick} or {conflict}
+function autoPick(code,term,prefer,filt){
+  const secs=sectionsFor(code,term);
+  const others=Object.values(state.cards).filter(c=>c.term===term&&c.code!==code).flatMap(c=>chosenMeetings(c.code,term));
+  const comps=[...new Set(secs.map(s=>s[0]))];
+  const pick={}; let conflict=null;
+  for(const comp of comps){
+    let opts=secs.filter(s=>s[0]===comp);
+    if(filt) opts=opts.filter(s=>secOk(s,filt));
+    if(!opts.length){ conflict='no section matches your time filters'; break; }
+    const ordered=prefer&&prefer[comp]?[...opts.filter(s=>s[1]===prefer[comp]),...opts.filter(s=>s[1]!==prefer[comp])]:opts;
+    const okS=ordered.find(s=>!s[2].some(m=>others.some(o=>meetOverlap(m,o.m))) && !Object.entries(pick).some(([c2,sec])=>{const s2=secs.find(x=>x[0]===c2&&x[1]===sec);return s2&&s2[2].some(m2=>s[2].some(m=>meetOverlap(m,m2)))}));
+    if(okS) pick[comp]=okS[1];
+    else { const s=opts[0]; const hit=others.find(o=>s[2].some(m=>meetOverlap(m,o.m))); conflict=`${comp.toLowerCase()} times clash with ${hit?hit.code:'another class'}${hit?` (${hit.m[0]} ${fmt(hit.m[1])}–${fmt(hit.m[2])})`:''}`; break; }
+  }
+  return conflict?{conflict}:{pick};
+}
+
+function secOk(s,f){ return s[2].every(m=>{ const st=toMin(m[1]); if(st==null) return true; if(f.after&&st<f.after) return false; if(f.freeFri&&dayset(m[0]).has('F')) return false; return true; }); }
+
+/* ---------- validation on drop ---------- */
+function checkMove(code,term){
+  const c=state.cards[code];
+  if(term===null) return {ok:true};
+  if(term==='Before OU'||termOrder(term)<termOrder(state.current)) return {ok:false,msg:`${term} is already over. Plan ${code} in an upcoming semester.`};
+  if(term===state.current) return {ok:false,msg:`${state.current} registration is closed in this plan. Use an upcoming semester.`};
+  if(scheduleKnown(code,term)){
+    const secs=sectionsFor(code,term);
+    if(!secs.length) return {ok:false,msg:`${code} isn't offered in ${term}.${pattern(code)?` It usually runs ${pattern(code)}.`:''}`};
+  }
+  // prereqs: this course
+  const req=parseReq(offer[code]?.r||'');
+  const prev=c.term; c.term=term;
+  try{
+    if(evalReq(req,term)==='bad') return {ok:false,msg:`${code} needs ${explainBad(req,term)} in an earlier semester first.`};
+    // courses that depend on this one
+    for(const d of Object.values(state.cards)){
+      if(!d.term||d.code===code||d.locked) continue;
+      const r=parseReq(offer[d.code]?.r||''); if(!courseAtoms(r).some(a=>a.course===code)) continue;
+      if(evalReq(r,d.term)==='bad') return {ok:false,msg:`${d.code} in ${d.term} needs ${code} before it. Move ${d.code} later first.`};
+    }
+  } finally { c.term=prev; }
+  if(scheduleKnown(code,term)){
+    const r=autoPick(code,term,state.sections[code+'@'+term]);
+    if(r.conflict) return {ok:false,msg:`Time conflict: ${code} ${r.conflict}. No section of ${code} fits.`};
+    return {ok:true,pick:r.pick};
+  }
+  return {ok:true};
+}
+function moveCard(code,term){
+  const res=checkMove(code,term);
+  if(!res.ok){ toast(res.msg,'err'); return false; }
+  const c=state.cards[code]; const old=c.term; c.term=term;
+  if(old) delete state.sections[code+'@'+old];
+  if(res.pick) state.sections[code+'@'+term]=res.pick;
+  persist(); render(); return true;
+}
+
+/* ---------- tuition (OHIO Guarantee, students entering 2025-26, Athens campus, per semester) ---------- */
+const TUITION={source:'https://www.ohio.edu/bursar/ohio-guarantee/2025-2026',
+  res:[0,678,1356,2034,2712,3390,4068,4746,5424,6102,6780,6780], resFull:7183, resExtra:338,
+  non:[0,1228,2456,3684,4912,6140,7368,8596,9824,11052,12280,12280], nonFull:12790, nonExtra:638,
+  cel:9, celMax:108, lastTerm:'Summer 2029'};
+function costs(credits,resident){
+  const h=Math.ceil(credits||0); if(!h) return {tuition:0,cel:0,total:0};
+  const T=TUITION; const tbl=resident?T.res:T.non;
+  let base=h<12?tbl[h]:resident?T.resFull:T.nonFull;
+  if(h>20) base+=(h-20)*(resident?T.resExtra:T.nonExtra);
+  const cel=Math.min(T.cel*h,T.celMax);
+  return {tuition:base,cel,total:base+cel};
+}
+const tuition=(c,r)=>costs(c,r).total;
+const money=n=>(n<0?'−$':'$')+Math.abs(Math.round(n)).toLocaleString('en-US')+(n<0?' credit':'');
+function isResident(){ return (state.prefs?.residency??'res')==='res'; }
+
+/* ---------- double counting: a course in a requirement's list counts there too (e.g. CS 4560 -> Capstone, Learning & Doing) ---------- */
+const slotCodes=sl=>new Set(sl.options.flatMap(o=>o.split(' OR ')));
+const slotNeed=sl=>+((sl.needs.match(/(\d+)\s*(COURSES?|CRSE)/)||[])[1]||1);
+function slotCover(sl){ const codes=slotCodes(sl); return Object.values(state.cards).filter(c=>c.slot===sl.id||(codes.has(c.code)&&!c.locked)); }
+function slotDone(sl){ return slotCover(sl).filter(c=>c.term).length>=slotNeed(sl); }
+function alsoCounts(c){ if(c.locked) return []; return state.slots.filter(sl=>sl.id!==c.slot&&slotCodes(sl).has(c.code)).map(sl=>brickOf(sl.label)||sl.label); }
+
+/* ---------- rendering ---------- */
+function cardStatus(c){
+  if(c.kind==='done'||c.markedDone) return 'done';
+  if(c.kind==='ip') return 'ip';
+  return 'planned';
+}
+function cardHtml(c){
+  const st=cardStatus(c);
+  const badges=[]; let secHtml='';
+  if(c.term&&!c.locked){
+    const req=parseReq(offer[c.code]?.r||'');
+    const ev=evalReq(req,c.term);
+    if(ev==='missing') badges.push(`<span class="b warn" title="${esc(offer[c.code]?.r)}">Prereq not planned: ${esc(explainBad(req,c.term))}</span>`);
+    if(courseAtoms(req).length===0&&/Sr only|senior/i.test(offer[c.code]?.r||'')) badges.push('<span class="b info">Senior standing</span>');
+    else if(/Sr only/i.test(offer[c.code]?.r||'')) badges.push('<span class="b info">Senior standing</span>');
+    if(scheduleKnown(c.code,c.term)){
+      const secs=sectionsFor(c.code,c.term); const pick=state.sections[c.code+'@'+c.term]||{};
+      const comps=[...new Set(secs.map(s=>s[0]))];
+      secHtml=`<div class="sec">${comps.map(comp=>{const opts=secs.filter(s=>s[0]===comp);
+        return `<select data-sec="${esc(c.code)}" data-comp="${esc(comp)}" aria-label="${esc(comp)} section">${opts.map(s=>`<option value="${esc(s[1])}" ${pick[comp]===s[1]?'selected':''}>${esc(comp.slice(0,3))} ${esc(s[1])}: ${s[2].map(m=>m[1]&&m[1]!=='None'?`${m[0]} ${fmt(m[1])}–${fmt(m[2])}`:'TBA').join(', ')}</option>`).join('')}</select>`}).join('')}
+        ${comps.map(comp=>{const s=secs.find(x=>x[0]===comp&&x[1]===pick[comp]);return s?`<span>${esc(s[2].map(m=>m[3]).filter(x=>x&&x!=='None').join(', '))}${s[3]?` · ${esc(s[3])}`:''} · ${s[5]}/${s[6]} seats</span>`:''}).join('')}</div>`;
+    } else badges.push(`<span class="b info">Schedule not posted${pattern(c.code)?` · usually ${esc(pattern(c.code))}`:''}</span>`);
+  } else if(!c.term && pattern(c.code)) badges.push(`<span class="b info">${esc(pattern(c.code))}</span>`);
+  const also=alsoCounts(c); if(also.length) badges.push(`<span class="b ok" title="Also counts toward these requirements">Also counts: ${esc(also.join(', '))}</span>`);
+  const title=(c.title||offer[c.code]?.t||'').toLowerCase();
+  return `<div class="card ${st} ${c.locked?'locked':''} ${badges.some(b=>b.includes('warn'))?'bad':''}" data-code="${esc(c.code)}" ${c.locked?'':'draggable="true"'} tabindex="0">
+    <div class="l1"><span class="code">${esc(c.code)}</span><span class="muted" style="font-size:.75rem">${c.grade&&c.kind==='done'?`<span class="grade">${esc(c.grade==='TTC'?'AP/TR':c.grade)}</span> · `:''}${c.credits??''} cr</span></div>
+    <span class="ttl" style="text-transform:capitalize">${esc(title)}</span>
+    ${c.req&&!c.term?`<span class="muted" style="font-size:.72rem">${esc(c.req)}</span>`:''}
+    ${secHtml}
+    ${badges.length?`<div class="badges">${badges.join('')}</div>`:''}
+    ${c.kind==='ip'?'':(c.term&&!c.locked&&termOrder(c.term)<=termOrder(state.current)?`<label class="chk"><input type="checkbox" data-done="${esc(c.code)}" ${c.markedDone?'checked':''}> Completed</label>`:'')}
+    ${c.userAdded&&!c.term?`<button type="button" class="rm" data-del="${esc(c.code)}">Remove</button>`:''}
+  </div>`;
+}
+// Saved money is its own pot: what you save in a semester carries forward and pays
+// the next counted semester's bill (then the next, until it runs out). It ignores
+// "Count in running total", so a semester you don't pay can still add to savings.
+function costTable(){
+  const out={}; let pot=0;
+  for(const t of state.cols){
+    if(t==='Before OU'||termOrder(t)<termOrder(state.current)) continue;
+    const k=costs(Object.values(state.cards).filter(c=>c.term===t).reduce((x,c)=>x+(+c.credits||0),0),isResident());
+    const own=Math.max(0,+(state.scholarships||{})[t]||0);
+    const used=Math.min(own,k.total), extra=own-used, applied=(state.applyLeft||{})[t]?extra:0;
+    // leftover that's applied comes off the running total, not this semester's bill
+    const due=k.total-used, counted=!(state.feeSkip||[]).includes(t), potIn=pot;
+    const fromSav=counted?Math.min(pot,due):0; pot-=fromSav;
+    const saved=Math.max(0,+(state.saved||{})[t]||0); pot+=saved;
+    out[t]={...k,gross:k.total,sch:own,carryIn:0,used,total:due,extra,applied,unused:extra-applied,potIn,fromSav,saved,pot,net:due-fromSav};
+  }
+  return out;
+}
+let _ct=null;
+function termCost(t){ return (_ct||costTable())[t]||{tuition:0,cel:0,sch:0,carryIn:0,used:0,total:0,extra:0,applied:0,unused:0,potIn:0,fromSav:0,saved:0,pot:0,net:0}; }
+function runningUpTo(term){
+  return state.cols.filter(t=>t!=='Before OU'&&termOrder(t)>=termOrder(state.current)&&termOrder(t)<=termOrder(term)&&!(state.feeSkip||[]).includes(t))
+    .reduce((a,t)=>{const k=termCost(t);return {tuition:a.tuition+k.tuition,cel:a.cel+k.cel,sch:a.sch+k.used+k.applied,sav:a.sav+k.fromSav,total:a.total+k.net-k.applied,unused:a.unused+k.unused};},{tuition:0,cel:0,sch:0,sav:0,total:0,unused:0});
+}
+function render(){
+  _ct=costTable();
+  const board=$('#board'); const svg=$('#arrows');
+  const cards=Object.values(state.cards);
+  board.innerHTML='';
+  board.appendChild(svg);
+  for(const term of state.cols){
+    const inCol=cards.filter(c=>c.term===term);
+    const cr=inCol.reduce((a,c)=>a+(+c.credits||0),0);
+    const past=term==='Before OU'||termOrder(term)<termOrder(state.current);
+    const isCur=term===state.current;
+    const known=term!=='Before OU'&&posted.has(strm(term));
+    const col=document.createElement('section');
+    col.className=`col ${past?'past':''} ${isCur?'current':''}`;
+    col.dataset.term=term;
+    const removable=!past&&!isCur&&!inCol.length;
+    col.innerHTML=`<header><div class="t"><b>${esc(term)}</b>${removable?`<button type="button" class="rm" data-rmcol="${esc(term)}" aria-label="Remove ${esc(term)}">✕</button>`:''}</div>
+      ${!past?(()=>{const k=termCost(term), run=runningUpTo(term); return `<div class="fees ${(state.feeSkip||[]).includes(term)?'skipped':''}" data-financial-content title="${isResident()?'Ohio resident':'Non-resident'} rate, OHIO Guarantee 2025-26">
+        <div class="frow save"><label for="sav-${esc(term.replace(' ','-'))}">Saved money</label><span>+$<input type="number" min="0" step="50" inputmode="decimal" id="sav-${esc(term.replace(' ','-'))}" data-sav="${esc(term)}" value="${k.saved||''}" placeholder="0" aria-label="Money saved during ${esc(term)}"></span></div>
+        ${k.potIn?`<div class="frow savin"><span>Savings available</span><b>${money(k.potIn)}</b></div>`:''}
+        <div class="frow"><span>Tuition</span><b>${money(k.tuition)}</b></div>
+        <div class="frow"><span>Experiential fee</span><b>${money(k.cel)}</b></div>
+        <div class="frow sch"><label for="sch-${esc(term.replace(' ','-'))}">Scholarships</label><span>−$<input type="number" min="0" step="50" inputmode="decimal" id="sch-${esc(term.replace(' ','-'))}" data-sch="${esc(term)}" value="${k.sch||''}" placeholder="0" aria-label="Scholarship money for ${esc(term)}"></span></div>
+        ${k.carryIn?`<div class="frow sch"><span class="lbl">Carried over</span><span>−${money(Math.min(k.carryIn,k.gross))}</span></div>`:''}
+        <div class="frow tot"><span>Total due</span><b>${money(k.total)}</b></div>
+        ${k.fromSav?`<div class="frow sch"><span class="lbl">Paid from savings</span><span>−${money(k.fromSav)}</span></div><div class="frow tot"><span>Left to pay</span><b>${money(k.net)}</b></div>`:''}
+        ${k.extra?`<div class="left"><div class="frow"><span>Leftover scholarship</span><b class="ok">${money(k.extra)}</b></div>
+          <label class="frow inc"><span><input type="checkbox" data-carry="${esc(term)}" ${(state.applyLeft||{})[term]?'checked':''}> Apply to running total</span></label></div>`:''}
+        <label class="frow inc"><span><input type="checkbox" data-feeinc="${esc(term)}" ${(state.feeSkip||[]).includes(term)?'':'checked'}> Count in running total</span></label>
+        <div class="frow run"><span>Running total</span><b>${money(run.total)}</b></div>
+        ${k.pot?`<div class="frow savout"><span>Savings carried to next semester</span><b>${money(k.pot)}</b></div>`:''}
+        ${termOrder(term)>termOrder(TUITION.lastTerm)?'<div class="feewarn">Guarantee ended, rate may change</div>':''}</div>`})():''}
+      <div class="meta"><span>${cr} cr</span>${!past&&!isCur?`<button type="button" class="sugbtn" data-sug="${esc(term)}">Suggest</button>`:''}${isCur?'<span class="tag">in progress</span>':''}${!past&&!isCur?(known?'<span class="tag posted">schedule posted</span>':'<span class="tag">no schedule yet</span>'):''}${cr>18?'<span class="tag heavy">heavy load</span>':''}</div></header>
+      <div class="cards">${inCol.sort((a,b)=>a.code.localeCompare(b.code)).map(cardHtml).join('')}
+        ${!past&&!isCur?`<form class="addcls" data-addto="${esc(term)}"><input name="code" placeholder="+ Add any class" aria-label="Add a class to ${esc(term)}" autocomplete="off"><button type="submit">Add</button></form>`:''}</div>`;
+    board.appendChild(col);
+  }
+  const add=document.createElement('div'); add.className='addcol';
+  const last=state.cols[state.cols.length-1];
+  add.innerHTML=`<button type="button" id="addSem">+ ${esc(nextTerm(last,false))}</button><button type="button" id="addSum">+ Summer</button>`;
+  board.appendChild(add);
+  // tray
+  const tray=$('#trayList');
+  const unplaced=cards.filter(c=>!c.term);
+  const groups={}; unplaced.forEach(c=>{(groups[c.req||'Added by you']??=[]).push(c)});
+  tray.innerHTML=Object.entries(groups).map(([g,list])=>`<div class="reqgroup"><h3>${esc(g)}<button type="button" class="reclink" data-rec="${esc(g)}">Recommend</button></h3>${list.map(cardHtml).join('')}</div>`).join('')+
+    state.slots.map((s,i)=>{const cov=slotCover(s), placed=cov.filter(c=>c.term), pending=cov.filter(c=>!c.term), done=slotDone(s);
+      return `<div class="reqgroup"><h3>${esc(s.label)}${done?'':`<button type="button" class="reclink" data-rec="${esc(s.label)}">Recommend</button>`}</h3><div class="slot ${done?'covered':''}">
+      ${done?`<span class="ok">✓ Covered by ${placed.map(c=>`${esc(c.code)} (${esc(c.term)})`).join(', ')}</span>`:`<span>${esc(humanNeeds(s.needs))}${placed.length?` · ${placed.length} planned: ${placed.map(c=>esc(c.code)).join(', ')}`:''}</span>`}
+      ${!done&&pending.length?`<span class="muted">Will count once you place ${pending.map(c=>esc(c.code)).join(', ')}</span>`:''}
+      <div class="row"><input id="slot-${i}" list="dl-${i}" placeholder="${s.options.length?'Pick or type, e.g. '+esc(s.options[0]):'Type a course, e.g. CS 4830'}" aria-label="Add course for ${esc(s.label)}"><button type="button" data-addslot="${i}">Add</button></div>
+      <datalist id="dl-${i}">${s.options.slice(0,400).map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div></div>`}).join('')||(hasAudit()?'<p class="muted">Everything is placed.</p>':'<p class="muted">Import your DARS PDF to see the courses you still need. Until then, you can add any class to a semester.</p>');
+  // stats
+  const S=audit?.summary||{};
+  const planned=cards.filter(c=>c.term&&!c.locked).reduce((a,c)=>a+(+c.credits||0),0);
+  const lastPlanned=state.cols.filter(t=>cards.some(c=>c.term===t)).pop();
+  $('#stats').innerHTML=`<span><b>${S.earned??'—'}</b> earned</span><span><b>${S.inProgress??0}</b> in progress</span><span><b>${planned}</b> planned</span><span>Total <b>${(S.earned||0)+(S.inProgress||0)+planned}</b> / 120</span><span>${unplaced.length} unplaced</span><span>Finish: <b>${esc(lastPlanned||'—')}</b></span>${(()=>{const t=runningUpTo(state.cols[state.cols.length-1]);return `<span data-financial-content title="From ${esc(state.current)} through your last planned semester">Tuition <b>${money(t.tuition)}</b> + fee <b>${money(t.cel)}</b>${t.sch?` − scholarships <b>${money(t.sch)}</b>`:''}${t.sav?` − savings <b>${money(t.sav)}</b>`:''} = <b>${money(t.total)}</b>${(()=>{const last=state.cols[state.cols.length-1];const p=termCost(last).pot;return p?` · <span style="color:var(--done)">${money(p)} saved, not yet used</span>`:''})()}${t.unused?` · <span style="color:var(--done)">${money(t.unused)} unused scholarship</span>`:''}</span>`})()}`;
+  wire();
+  requestAnimationFrame(drawArrows);
+  renderWeek();
+  renderSuggest();
+}
+function humanNeeds(n){ if(!n) return 'Add courses here'; const t=n.toUpperCase(); const hrs=t.match(/([\d.]+)\s*HOURS?/), crs=t.match(/(\d+)\s*(COURSES?|CRSE|CRS)/); const p=[]; if(crs)p.push(`${crs[1]} course${+crs[1]>1?'s':''}`); if(hrs)p.push(`${+hrs[1]} hours`); return 'Needs '+(p.join(' · ')||n.toLowerCase()); }
+
+/* ---------- arrows ---------- */
+let edges=[];
+function drawArrows(){
+  const board=$('#board'), svg=$('#arrows'); const br=board.getBoundingClientRect();
+  svg.setAttribute('width',board.scrollWidth); svg.setAttribute('height',board.scrollHeight);
+  edges=[]; let paths='';
+  const el={}; board.querySelectorAll('.card').forEach(n=>el[n.dataset.code]=n);
+  for(const c of Object.values(state.cards)){
+    if(!c.term||c.locked||!el[c.code]) continue;
+    const req=parseReq(offer[c.code]?.r||'');
+    for(const a of courseAtoms(req)){
+      const p=state.cards[a.course]; if(!p||!p.term||!el[a.course]) continue;
+      const ev=evalReq(a,c.term);
+      const pr=el[a.course].getBoundingClientRect(), cr=el[c.code].getBoundingClientRect();
+      const x1=pr.right-br.left, y1=pr.top+pr.height/2-br.top, x2=cr.left-br.left, y2=cr.top+cr.height/2-br.top;
+      let d;
+      if(x2>x1+8){ const dx=Math.max(30,(x2-x1)/2); d=`M${x1},${y1} C${x1+dx},${y1} ${x2-dx},${y2} ${x2-2},${y2}`; }
+      else { const lx=pr.left-br.left; d=`M${lx},${y1} C${lx-40},${y1} ${x2-40},${y2} ${x2-2},${y2}`; }
+      const cls=ev==='bad'?'a-bad':cardStatus(p)==='done'?'a-done':'a-ok';
+      edges.push([a.course,c.code]);
+      paths+=`<path d="${d}" class="${cls} ${a.conc?'a-conc':''}" data-from="${esc(a.course)}" data-to="${esc(c.code)}" marker-end="url(#m-${cls})"/>`;
+    }
+  }
+  const mk=(id,color)=>`<marker id="m-${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(${color})" stroke="none"/></marker>`;
+  svg.innerHTML=`<defs>${mk('a-ok','--arrow')}${mk('a-done','--done')}${mk('a-bad','--need')}</defs>${paths}`;
+}
+function chain(code){
+  const set=new Set([code]);
+  const up=c=>edges.filter(e=>e[1]===c).forEach(e=>{if(!set.has(e[0])){set.add(e[0]);up(e[0]);}});
+  const down=c=>edges.filter(e=>e[0]===c).forEach(e=>{if(!set.has(e[1])){set.add(e[1]);down(e[1]);}});
+  up(code); down(code); return set;
+}
+
+/* ---------- interactions ---------- */
+let dragCode=null;
+function wire(){
+  document.querySelectorAll('.card[draggable]').forEach(n=>{
+    n.addEventListener('dragstart',e=>{dragCode=n.dataset.code;n.classList.add('dragging');e.dataTransfer.setData('text/plain',dragCode);e.dataTransfer.effectAllowed='move';});
+    n.addEventListener('dragend',()=>{n.classList.remove('dragging');dragCode=null;document.querySelectorAll('.drop-ok,.drop-bad').forEach(x=>x.classList.remove('drop-ok','drop-bad'));});
+  });
+  document.querySelectorAll('.card').forEach(n=>{
+    n.addEventListener('mouseenter',()=>{const s=chain(n.dataset.code);if(s.size<2)return;$('#board').classList.add('focus');document.querySelectorAll('.card').forEach(x=>x.classList.toggle('hl',s.has(x.dataset.code)));document.querySelectorAll('#arrows path[data-from]').forEach(p=>p.classList.toggle('hl',s.has(p.dataset.from)&&s.has(p.dataset.to)));});
+    n.addEventListener('mouseleave',()=>{$('#board').classList.remove('focus');document.querySelectorAll('.hl').forEach(x=>x.classList.remove('hl'));});
+  });
+  const targets=[...document.querySelectorAll('.col'),$('#tray')];
+  targets.forEach(t=>{
+    t.addEventListener('dragover',e=>{ if(!dragCode) return; e.preventDefault(); const term=t.dataset.term??null; const r=checkMove(dragCode,term); t.classList.toggle('drop-ok',r.ok); t.classList.toggle('drop-bad',!r.ok); });
+    t.addEventListener('dragleave',e=>{ if(!t.contains(e.relatedTarget)) t.classList.remove('drop-ok','drop-bad'); });
+    t.addEventListener('drop',e=>{ e.preventDefault(); t.classList.remove('drop-ok','drop-bad'); const code=e.dataTransfer.getData('text/plain'); if(code) moveCard(code,t.dataset.term??null); });
+  });
+  document.querySelectorAll('select[data-sec]').forEach(s=>s.addEventListener('change',()=>{
+    const code=s.dataset.sec, comp=s.dataset.comp, c=state.cards[code]; const key=code+'@'+c.term;
+    const cur={...(state.sections[key]||{})}; const old=cur[comp]; cur[comp]=s.value;
+    const secs=sectionsFor(code,c.term); const mine=Object.entries(cur).flatMap(([cp,sec])=>(secs.find(x=>x[0]===cp&&x[1]===sec)||[0,0,[]])[2]);
+    const others=Object.values(state.cards).filter(o=>o.term===c.term&&o.code!==code).flatMap(o=>chosenMeetings(o.code,c.term));
+    const hit=others.find(o=>mine.some(m=>meetOverlap(m,o.m)));
+    if(hit){ s.value=old; toast(`That section of ${code} overlaps ${hit.code} (${hit.m[0]} ${fmt(hit.m[1])}–${fmt(hit.m[2])}).`,'err'); return; }
+    state.sections[key]=cur; persist(); render();
+  }));
+  document.querySelectorAll('[data-sav]').forEach(inp=>inp.addEventListener('change',()=>{const v=Math.max(0,parseFloat(inp.value)||0); (state.saved??={})[inp.dataset.sav]=v; persist(); const id=inp.id; render(); const n=document.getElementById(id); n&&n.focus();}));
+  document.querySelectorAll('[data-sch]').forEach(inp=>inp.addEventListener('change',()=>{const v=Math.max(0,parseFloat(inp.value)||0); (state.scholarships??={})[inp.dataset.sch]=v; persist(); const id=inp.id; render(); const n=document.getElementById(id); n&&n.focus();}));
+  document.querySelectorAll('[data-carry]').forEach(b=>b.addEventListener('change',()=>{(state.applyLeft??={})[b.dataset.carry]=b.checked; persist(); render();}));
+  document.querySelectorAll('form[data-addto]').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault(); addAnyClass(f.dataset.addto,f.code.value);}));
+  document.querySelectorAll('[data-feeinc]').forEach(b=>b.addEventListener('change',()=>{const t=b.dataset.feeinc; const set=new Set(state.feeSkip||[]); b.checked?set.delete(t):set.add(t); state.feeSkip=[...set]; persist(); render();}));
+  document.querySelectorAll('[data-done]').forEach(b=>b.addEventListener('change',()=>{state.cards[b.dataset.done].markedDone=b.checked;persist();render();}));
+  document.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{delete state.cards[b.dataset.del];persist();render();}));
+  document.querySelectorAll('[data-rmcol]').forEach(b=>b.addEventListener('click',()=>{state.cols=state.cols.filter(c=>c!==b.dataset.rmcol);persist();render();}));
+  document.querySelectorAll('[data-addslot]').forEach(b=>b.addEventListener('click',()=>addToSlot(+b.dataset.addslot)));
+  document.querySelectorAll('[data-sug]').forEach(b=>b.addEventListener('click',()=>openSuggest(b.dataset.sug,null)));
+  document.querySelectorAll('[data-rec]').forEach(b=>b.addEventListener('click',()=>openSuggest(sug.open?sug.term:null,b.dataset.rec)));
+  $('#addSem').onclick=()=>{state.cols.push(nextTerm(state.cols[state.cols.length-1],false));persist();render();};
+  $('#addSum').onclick=()=>{
+    const fut=state.cols.filter(t=>t!=='Before OU'&&termOrder(t)>=termOrder(state.current));
+    const sp=fut.map(parseTerm).filter(t=>t.season==='Spring').map(t=>termKey('Summer',t.year)).find(k=>!state.cols.includes(k));
+    if(!sp){toast('Every spring in your plan already has a summer after it.','ok');return;}
+    state.cols.push(sp); state.cols.sort((a,b)=>termOrder(a)-termOrder(b)); persist(); render();
+  };
+}
+async function addAnyClass(term,raw){
+  const v=(raw||'').toUpperCase().replace(/\s+/g,' ').trim().replace(/^([A-Z]+)(\d)/,'$1 $2');
+  if(!/^[A-Z]{1,4}\d? \d{4}[A-Z]?$/.test(v)){ toast('Enter a course like MUS 1000.','err'); return; }
+  const existing=state.cards[v];
+  if(existing&&existing.locked){ toast(`${v} is already ${existing.kind==='ip'?'in progress':'completed'} (${existing.term}).`,'err'); return; }
+  const subj=v.split(' ')[0];
+  if(!existing){
+    if(!fetched.has(strm(term)+':'+subj)) await fetchSubjects([subj]);
+    const sl=state.slots.find(x=>slotCodes(x).has(v));
+    state.cards[v]={code:v,title:offer[v]?.t||'',credits:offer[v]?.cr||3,term:null,kind:'planned',req:sl?sl.label:'Extra class',slot:sl?.id,userAdded:true};
+  }
+  if(!moveCard(v,term)&&!existing) { delete state.cards[v]; persist(); render(); }
+}
+async function addToSlot(i){
+  const s=state.slots[i]; const inp=$('#slot-'+i);
+  let v=(inp.value||'').toUpperCase().replace(/\s+/g,' ').trim().replace(/^([A-Z]+)(\d)/,'$1 $2');
+  if(!/^[A-Z]{1,4}\d? \d{4}[A-Z]?$/.test(v)){ toast('Enter a course like CS 4830.','err'); return; }
+  if(state.cards[v]){ toast(`${v} is already on your board.`,'err'); return; }
+  state.cards[v]={code:v,title:offer[v]?.t||'',credits:offer[v]?.cr||3,term:null,kind:'planned',req:s.label,slot:s.id,userAdded:true};
+  persist(); render();
+  await fetchSubjects([v.split(' ')[0]]);
+  if(offer[v]){ state.cards[v].title=offer[v].t; state.cards[v].credits=offer[v].cr||3; persist(); render(); }
+}
+
+/* ---------- live schedules ---------- */
+const BODY=(term,subj)=>({terms:[term],campuses:['ATHN'],program:'',subjects:[subj],catalogNumber:'',name:'',topic:'',level:'UGRD',status:['OPEN','WAITLIST','FULL','MAJORS','PERMISSION'],generalEducationTier1:[],generalEducationTier2:[],generalEducationTier3:[],themes:[],bricks:[],isSync:true,isAsync:true,instructors:[],description:'',offeredInPerson:true,offeredOnline:true,startTime:'',endTime:'',days:[],eligibleGrades:'',building:[],timeOfDay:[]});
+let termList=null;
+async function getTerms(){
+  if(termList) return termList;
+  const r=await fetch(API+'/data/terms'); const t=await r.json();
+  termList=t; t.forEach(x=>posted.add(x.strm)); return t;
+}
+async function queryAll(body){
+  const out=[]; for(let p=1;p<40;p++){ const r=await fetch(`${API}/search/query?selectedTab=ATHN&page=${p}&pageSize=50`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const d=await r.json(); const rows=d.results||[]; out.push(...rows); if(rows.length<50) break; } return out;
+}
+function ingest(st,rows,clearSubj){
+  if(clearSubj) for(const [c,e] of Object.entries(offer)) if(c.startsWith(clearSubj+' ')) delete e.s[st];
+  const seen=new Set();
+  for(const r of rows){ const c=`${r.subject} ${r.catalogNumber}`; const e=offer[c]??={t:r.title,r:'',cr:r.minCreditHours,s:{}}; if(r.requisite) e.r=r.requisite;
+    if(!clearSubj&&!seen.has(c)){ delete e.s[st]; } seen.add(c);
+    const L=e.s[st]??=[]; if(!L.some(x=>x[0]===r.component&&x[1]===r.section)) L.push([r.component,r.section,(r.meetings||[]).map(m=>[(m.days||[]).join(''),m.startTime,m.endTime,m.roomAndBuilding]),(r.primaryInstructor||{}).displayName||'Staff',r.status,r.enrolled,r.maxEnrolled]); }
+}
+async function fetchSubjects(subjects,force,bricks=[]){
+  try{
+    const terms=await getTerms();
+    const cur=+strm(state.current);
+    const want=[...new Map(terms.filter(t=>+t.strm>=cur-10).map(t=>[t.strm+'::'+(t.code.startsWith('SUMMER')?'SUMMERFULL':t.code),t])).keys()];
+    const jobs=[];
+    for(const tk of want){ const st=tk.split('::')[0];
+      for(const subj of subjects){ const key=st+':'+subj; if(fetched.has(key)&&!force) continue;
+        jobs.push(queryAll(BODY(tk,subj)).then(rows=>{ingest(st,rows,subj);fetched.add(key);})); }
+      if(+st>cur) for(const b of bricks){ const key=st+':@'+b; if(fetched.has(key)&&!force) continue;
+        jobs.push(queryAll({...BODY(tk,''),subjects:[],bricks:[b]}).then(rows=>{ingest(st,rows,null);fetched.add(key);})); }
+    }
+    await Promise.all(jobs);
+    return true;
+  }catch(e){ console.warn('live fetch failed',e); return false; }
+}
+async function refreshAll(force){
+  const subs=[...new Set(Object.values(state.cards).filter(c=>!c.locked).map(c=>c.code.split(' ')[0]))];
+  $('#banner').innerHTML='<div class="banner">Checking OU course offerings…</div>';
+  const ok=await fetchSubjects(subs,force,[...new Set(state.slots.map(s=>brickOf(s.label)).filter(Boolean))]);
+  $('#banner').innerHTML=ok?'':'<div class="banner">Couldn\'t reach OU\'s course offerings, so this uses a saved copy from Oct 23, 2026.</div>';
+  for(const c of Object.values(state.cards)) if(!c.title&&offer[c.code]) {c.title=offer[c.code].t;c.credits=offer[c.code].cr||c.credits;}
+  render();
+}
+
+/* ---------- week view ---------- */
+const PALETTE=['#2d4bd1','#1d7f4a','#a76a0c','#b83a26','#7a3fc2','#0e7c86','#c2417a','#5b6b10'];
+let weekTerm=null;
+function upcomingTerms(){ return state.cols.filter(t=>t!=='Before OU'&&termOrder(t)>termOrder(state.current)); }
+function renderWeek(){
+  const terms=upcomingTerms();
+  if(!weekTerm||!terms.includes(weekTerm)) weekTerm=terms.find(t=>Object.values(state.cards).some(c=>c.term===t))||terms[0];
+  $('#weekTerm').innerHTML=terms.map(t=>`<option ${t===weekTerm?'selected':''}>${esc(t)}</option>`).join('');
+  const cards=Object.values(state.cards).filter(c=>c.term===weekTerm).sort((a,b)=>a.code.localeCompare(b.code));
+  const known=cards.length&&scheduleKnown(cards[0].code,weekTerm)||posted.has(strm(weekTerm));
+  const blocks=[], extra=[];
+  const pv=sug.preview&&sug.term===weekTerm&&sug.preview.pick?sug.preview:null;
+  if(pv){ const secs=sectionsFor(pv.code,weekTerm); Object.entries(pv.pick).forEach(([comp,sec])=>{const s=secs.find(x=>x[0]===comp&&x[1]===sec); s&&s[2].forEach(m=>{ if(toMin(m[1])==null) return; dayset(m[0]).forEach(d=>blocks.push({c:{code:pv.code},color:'var(--accent)',d,s:toMin(m[1]),e:toMin(m[2]),room:m[3],comp,ghost:true})); });}); }
+  cards.forEach((c,i)=>{
+    const color=PALETTE[i%PALETTE.length];
+    const ms=scheduleKnown(c.code,weekTerm)?chosenMeetings(c.code,weekTerm):[];
+    const timed=ms.filter(x=>toMin(x.m[1])!=null);
+    if(!timed.length) extra.push({c,color,why:scheduleKnown(c.code,weekTerm)?'online or time TBA':'schedule not posted'});
+    timed.forEach(x=>dayset(x.m[0]).forEach(d=>blocks.push({c,color,d,s:toMin(x.m[1]),e:toMin(x.m[2]),room:x.m[3],comp:x.comp})));
+  });
+  const start=Math.min(8*60,...blocks.map(b=>Math.floor(b.s/60)*60)), end=Math.max(17*60,...blocks.map(b=>Math.ceil(b.e/60)*60));
+  const PX=0.62, H=(end-start)*PX;
+  const days=[['M','Mon'],['Tu','Tue'],['W','Wed'],['Th','Thu'],['F','Fri']];
+  const g=$('#wgrid'); g.style.setProperty('--hr',(60*PX)+'px');
+  let html='<div class="dh"></div>'+days.map(d=>`<div class="dh">${d[1]}</div>`).join('');
+  html+=`<div class="hours" style="height:${H}px">${Array.from({length:(end-start)/60+1},(_,k)=>`<span style="top:${k*60*PX}px">${fmt(`${start/60+k}:00`)}</span>`).join('')}</div>`;
+  for(const [d] of days){
+    const mine=blocks.filter(b=>b.d===d);
+    html+=`<div class="day" style="height:${H}px">${mine.map(b=>{const clash=!b.ghost&&mine.some(o=>o!==b&&!o.ghost&&o.s<b.e&&b.s<o.e);
+      return `<div class="blk ${clash?'clash':''} ${b.ghost?'ghost':''}" style="--c:${b.color};top:${(b.s-start)*PX}px;height:${Math.max(18,(b.e-b.s)*PX-2)}px" title="${esc(b.c.code)} ${esc(b.comp)} · ${fmt(String(Math.floor(b.s/60))+':'+String(b.s%60).padStart(2,'0'))}">
+        <b>${esc(b.c.code)}</b>${b.comp!=='Lecture'?` <span>${esc(b.comp.slice(0,3))}</span>`:''}<br>${fmt(Math.floor(b.s/60)+':'+String(b.s%60).padStart(2,'0'))}–${fmt(Math.floor(b.e/60)+':'+String(b.e%60).padStart(2,'0'))}${(b.e-b.s)>=75?`<br><span class="muted">${esc(b.room&&b.room!=='None'?b.room:'')}</span>`:''}</div>`}).join('')}</div>`;
+  }
+  g.innerHTML=html;
+  const cr=cards.reduce((a,c)=>a+(+c.credits||0),0);
+  const mins=blocks.reduce((a,b)=>a+(b.e-b.s),0);
+  $('#weekTitle').textContent='Week view';
+  $('#weekMeta').textContent=cards.length?`${cards.length} courses · ${cr} credits · ${Math.round(mins/6)/10} hours in class per week`:'Drag courses into this semester on the board first.';
+  $('#weekExtra').innerHTML=extra.length?`<span class="muted">Not on the calendar:</span>`+extra.map(x=>`<span class="tag" style="border-color:${x.color}">${esc(x.c.code)} · ${esc(x.why)}</span>`).join(''):(!known&&cards.length?'<span class="muted">This semester\'s schedule isn\'t posted yet, so there are no times to show.</span>':'');
+}
+function weekOpen(){ return !$('#week').classList.contains('min'); }
+function placeWeek(pos){
+  const w=$('#week'); if(!pos) return;
+  const W=w.offsetWidth, H=w.offsetHeight;
+  const x=Math.max(8,Math.min(window.innerWidth-Math.min(W,120),pos.x)), y=Math.max(8,Math.min(window.innerHeight-40,pos.y));
+  Object.assign(w.style,{left:x+'px',top:y+'px',right:'auto',bottom:'auto'});
+}
+let weekPos=(()=>{try{return JSON.parse(localStorage.getItem(LS+'-weekpos'))}catch(e){return null}})();
+function toggleWeek(open){
+  const w=$('#week'); w.classList.toggle('min',!open);
+  $('#weekToggle').textContent=open?'Minimize':'Open ▲'; $('#weekToggle').setAttribute('aria-expanded',open);
+  if(weekPos) placeWeek(weekPos);
+  renderWeek();
+  try{localStorage.setItem(LS+'-week',open?'open':'min')}catch(e){}
+}
+$('#weekToggle').addEventListener('click',()=>toggleWeek(!weekOpen()));
+$('#sugClose').addEventListener('click',closeSuggest);
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&sug.open) closeSuggest(); });
+$('.weekbar').addEventListener('pointerdown',e=>{
+  if(e.target.closest('button,select,label')) return;
+  const w=$('#week'), bar=e.currentTarget, r=w.getBoundingClientRect(), dx=e.clientX-r.left, dy=e.clientY-r.top;
+  bar.setPointerCapture(e.pointerId);
+  const mv=ev=>{weekPos={x:ev.clientX-dx,y:ev.clientY-dy};placeWeek(weekPos);};
+  const up=()=>{bar.removeEventListener('pointermove',mv);bar.removeEventListener('pointerup',up);try{localStorage.setItem(LS+'-weekpos',JSON.stringify(weekPos))}catch(e){}};
+  bar.addEventListener('pointermove',mv); bar.addEventListener('pointerup',up);
+});
+window.addEventListener('resize',()=>weekPos&&placeWeek(weekPos));
+$('#weekTerm').addEventListener('change',e=>{weekTerm=e.target.value;renderWeek();});
+
+/* ---------- suggestions ---------- */
+let sug={open:false,term:null,req:null,preview:null};
+const prefs=()=>state.prefs??={after:0,freeFri:false,maxCr:18};
+function planningTerm(){ const f=upcomingTerms(); return f.find(t=>posted.has(strm(t)))||f[0]; }
+function unlocks(code){
+  const all=Object.values(state.cards).filter(c=>!c.locked); const out=new Set();
+  const walk=x=>all.forEach(c=>{ if(out.has(c.code)) return; if(courseAtoms(parseReq(offer[c.code]?.r||'')).some(a=>a.course===x)){ out.add(c.code); walk(c.code);} });
+  walk(code); return [...out];
+}
+function buildSuggestions(term,reqFilter){
+  const P=prefs(), filt={after:P.after,freeFri:P.freeFri};
+  const inCol=Object.values(state.cards).filter(c=>c.term===term);
+  const colCr=inCol.reduce((a,c)=>a+(+c.credits||0),0);
+  const cands=new Map();
+  for(const c of Object.values(state.cards)) if(!c.term&&!c.locked&&(!reqFilter||c.req===reqFilter)) cands.set(c.code,{code:c.code,req:c.req||'Added by you',required:!c.slot,existing:true});
+  const slotCount={};
+  for(const sl of state.slots) for(const o of sl.options) for(const code of o.split(' OR ')) slotCount[code]=(slotCount[code]||0)+1;
+  for(const sl of state.slots){
+    if(reqFilter&&sl.label!==reqFilter) continue;
+    if(slotDone(sl)) continue;
+    for(const o of sl.options) for(const code of o.split(' OR ')){ if(state.cards[code]||cands.has(code)) continue; cands.set(code,{code,req:sl.label,slot:sl.id,required:false,major:/Computer Science|Major/.test(sl.label)}); }
+  }
+  const tiers={now:[],good:[],flex:[]}; const hidden={prereq:0,time:0,notOffered:0,credits:0};
+  for(const c of cands.values()){
+    const o=offer[c.code]; const known=scheduleKnown(c.code,term);
+    if(known&&!sectionsFor(c.code,term).length){ hidden.notOffered++; continue; }
+    if(!known&&!c.required) continue;
+    const req=parseReq(o?.r||'');
+    if(evalReq(req,term)!=='ok'){ hidden.prereq++; continue; }
+    const cr=+(o?.cr||3);
+    if(colCr+cr>P.maxCr){ hidden.credits++; continue; }
+    let pick=null;
+    if(known){ const r=autoPick(c.code,term,null,filt); if(r.conflict){ hidden.time++; continue; } pick=r.pick; }
+    const ul=unlocks(c.code), pat=pattern(c.code), only=/only$/.test(pat)&&!/Fall & Spring/.test(pat);
+    const secs=known?sectionsFor(c.code,term):[]; const lec=pick&&secs.find(s=>s[1]===Object.values(pick)[0]&&s[0]===Object.keys(pick)[0]);
+    const full=lec&&lec[6]&&lec[5]>=lec[6];
+    const reasons=[];
+    if(ul.length) reasons.push(['key',`Unlocks ${ul.slice(0,3).join(', ')}${ul.length>3?` +${ul.length-3}`:''}`]);
+    if(only) reasons.push(['key',pat]);
+    if(slotCount[c.code]>1) reasons.push(['info','May count for 2 requirements; check DARS']);
+    if(/Sr only|senior/i.test(o?.r||'')) reasons.push(['info','Senior standing']);
+    if(/permission/i.test(o?.r||'')) reasons.push(['info','Needs permission']);
+    if(!known) reasons.push(['info','Schedule not posted']);
+    if(full) reasons.push(['warn','Section full']);
+    const item={...c,title:o?.t||state.cards[c.code]?.title||'',cr,pick,known,full,reasons,score:(ul.length*10)+(only?8:0)+(full?-20:0)+(lec?Math.min(5,(lec[6]-lec[5])/10):0)};
+    const tier=c.required&&(ul.length||only)?'now':(c.required||c.major)?'good':'flex';
+    tiers[tier].push(item);
+  }
+  for(const k in tiers) tiers[k].sort((a,b)=>b.score-a.score||a.code.localeCompare(b.code));
+  return {tiers,hidden,colCr};
+}
+function pickText(code,term,pick){ if(!pick) return ''; const secs=sectionsFor(code,term);
+  return Object.entries(pick).map(([comp,sec])=>{const s=secs.find(x=>x[0]===comp&&x[1]===sec);if(!s)return'';return `${comp==='Lecture'?'':comp.slice(0,3)+' '}${s[2].map(m=>m[1]&&m[1]!=='None'?`${m[0]} ${fmt(m[1])}–${fmt(m[2])}`:'TBA').join(', ')}`}).filter(Boolean).join(' · '); }
+function closeSuggest(){ sug.open=false; $('#sug').hidden=true; $('.main').classList.remove('with-sug'); document.body.classList.remove('sug-open'); previewOff(); requestAnimationFrame(drawArrows); }
+function openSuggest(term,req){ sug.open=true; sug.term=term||planningTerm(); sug.req=req||null; $('#sug').hidden=false; $('.main').classList.add('with-sug'); document.body.classList.add('sug-open'); requestAnimationFrame(drawArrows); renderSuggest(); if(!weekOpen()) toggleWeek(true); weekTerm=sug.term; renderWeek(); }
+function renderSuggest(){
+  if(!sug.open) return;
+  const P=prefs(); const terms=upcomingTerms(); if(!terms.includes(sug.term)) sug.term=planningTerm();
+  const {tiers,hidden,colCr}=buildSuggestions(sug.term,sug.req);
+  const T={now:['Take now','Required, and something else is waiting on it or it is only offered some semesters'],good:['Good fit','Counts toward your major and fits your week'],flex:['Flexible','Gen eds you could also take another semester']};
+  const item=x=>`<div class="sitem" data-scode="${esc(x.code)}">
+      <div class="l1"><span><span class="code">${esc(x.code)}</span> <span class="muted">${x.cr} cr</span></span><button type="button" data-sadd="${esc(x.code)}">Add</button></div>
+      <div class="ttl">${esc((x.title||'').toLowerCase())}</div>
+      <div class="muted sreq">${esc(x.req)}</div>
+      ${x.pick?`<div class="stime">${esc(pickText(x.code,sug.term,x.pick))}</div>`:''}
+      ${x.reasons.length?`<div class="badges">${x.reasons.map(([k,t])=>`<span class="b ${k==='key'?'ok':k}">${esc(t)}</span>`).join('')}</div>`:''}
+    </div>`;
+  const total=tiers.now.length+tiers.good.length+tiers.flex.length;
+  const hid=[hidden.prereq&&`${hidden.prereq} need prereqs first`,hidden.time&&`${hidden.time} don't fit your week or filters`,hidden.notOffered&&`${hidden.notOffered} aren't offered`,hidden.credits&&`${hidden.credits} would go over ${P.maxCr} credits`].filter(Boolean);
+  $('#sugBody').innerHTML=`
+    <div class="sfilters">
+      <label>Semester <select id="sTerm">${terms.map(t=>`<option ${t===sug.term?'selected':''}>${esc(t)}</option>`).join('')}</select></label>
+      <label>Start after <select id="sAfter">${[[0,'any time'],[540,'9:00a'],[600,'10:00a'],[660,'11:00a'],[720,'12:00p']].map(([v,l])=>`<option value="${v}" ${P.after==v?'selected':''}>${l}</option>`).join('')}</select></label>
+      <label><input type="checkbox" id="sFri" ${P.freeFri?'checked':''}> Fridays free</label>
+      <label>Max <input type="number" id="sMax" min="6" max="24" value="${P.maxCr}" style="width:4em"> cr</label>
+    </div>
+    ${sug.req?`<div class="sreqchip">Only: ${esc(sug.req)} <button type="button" id="sClear" aria-label="Show all requirements">✕</button></div>`:''}
+    <div class="muted" style="font-size:.8rem">${esc(sug.term)} has ${colCr} credits so far · ${total} suggestion${total!==1?'s':''}${posted.has(strm(sug.term))?'':' · schedule not posted, so times aren\'t checked'}</div>
+    ${Object.entries(T).map(([k,[h,d]])=>tiers[k].length?`<div class="stier"><h3>${h} <span class="muted">${tiers[k].length}</span></h3><p class="muted">${d}</p>${tiers[k].slice(0,k==='flex'?(sug.more?999:12):999).map(item).join('')}${k==='flex'&&tiers[k].length>12&&!sug.more?`<button type="button" id="sMore">Show ${tiers[k].length-12} more</button>`:''}</div>`:'').join('')}
+    ${!total?(hasAudit()?'<p>No courses fit right now. Try loosening the filters or another semester.</p>':'<p>Import your DARS PDF first. Suggestions come from the requirements you still need.</p>'):''}
+    ${hid.length?`<p class="muted" style="font-size:.8rem">Hidden: ${hid.join(' · ')}.</p>`:''}`;
+  const P2=prefs();
+  $('#sTerm').onchange=e=>{sug.term=e.target.value;weekTerm=sug.term;renderSuggest();renderWeek();};
+  $('#sAfter').onchange=e=>{P2.after=+e.target.value;persist();renderSuggest();};
+  $('#sFri').onchange=e=>{P2.freeFri=e.target.checked;persist();renderSuggest();};
+  $('#sMax').onchange=e=>{P2.maxCr=Math.max(6,Math.min(24,+e.target.value||18));persist();renderSuggest();};
+  $('#sClear')&&($('#sClear').onclick=()=>{sug.req=null;renderSuggest();});
+  $('#sMore')&&($('#sMore').onclick=()=>{sug.more=true;renderSuggest();});
+  const all=[...tiers.now,...tiers.good,...tiers.flex];
+  document.querySelectorAll('.sitem').forEach(n=>{
+    const x=all.find(i=>i.code===n.dataset.scode);
+    n.addEventListener('mouseenter',()=>previewOn(x));
+    n.addEventListener('mouseleave',previewOff);
+  });
+  document.querySelectorAll('[data-sadd]').forEach(b=>b.addEventListener('click',()=>{ const x=all.find(i=>i.code===b.dataset.sadd); addSuggestion(x); }));
+}
+function previewOn(x){
+  sug.preview=x; if(weekTerm!==sug.term){weekTerm=sug.term;} renderWeek();
+  const pre=new Set(courseAtoms(parseReq(offer[x.code]?.r||'')).map(a=>a.course)); const ul=new Set(unlocks(x.code));
+  $('#board').classList.add('focus');
+  document.querySelectorAll('.card').forEach(c=>c.classList.toggle('hl',pre.has(c.dataset.code)||ul.has(c.dataset.code)||c.dataset.code===x.code));
+  const col=document.querySelector(`.col[data-term="${CSS.escape(sug.term)}"]`); col&&col.classList.add('drop-ok');
+}
+function previewOff(){ sug.preview=null; renderWeek(); $('#board').classList.remove('focus'); document.querySelectorAll('.hl').forEach(c=>c.classList.remove('hl')); document.querySelectorAll('.col.drop-ok').forEach(c=>c.classList.remove('drop-ok')); }
+function addSuggestion(x){
+  if(!state.cards[x.code]) state.cards[x.code]={code:x.code,title:x.title,credits:x.cr,term:null,kind:'planned',req:x.req,slot:x.slot,userAdded:true};
+  sug.preview=null;
+  if(moveCard(x.code,sug.term)){ if(x.pick){ state.sections[x.code+'@'+sug.term]=x.pick; persist(); render(); } toast(`Added ${x.code} to ${sug.term}.`,'ok'); }
+  else if(x.slot&&!state.cards[x.code].term) delete state.cards[x.code];
+  renderSuggest();
+}
+
+/* ---------- toast ---------- */
+let tt;
+function toast(msg,kind){ const t=$('#toast'); t.textContent=msg; t.className='toast '+kind; t.hidden=false; clearTimeout(tt); tt=setTimeout(()=>t.hidden=true,4200); }
+
+/* ---------- boot ---------- */
+async function importPdf(f){
+  try{
+    const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+    const A=parseDars(await darsLines(doc));
+    if(!A.requirements.length) throw new Error('not dars');
+    audit=A; state=buildFromAudit(A,state); persist(); setWho(); render(); refreshAll(); toast('Imported your DARS. Your placements were kept.','ok');
+  }catch(e){ console.error(e); toast('Couldn\'t read that PDF. Use the DARS audit downloaded as a PDF.','err'); }
+}
+function setWho(){ const s=audit?.student||{}; const n=(s.name||'').split(',').map(x=>x.trim()).reverse().join(' ').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()); $('#who').textContent=[n,s.program].filter(Boolean).join(' · ')+(isSample?' (sample)':''); }
+if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+$('#file').addEventListener('change',e=>{ if(e.target.files[0]){ isSample=false; importPdf(e.target.files[0]); } });
+$('#refresh').addEventListener('click',()=>refreshAll(true));
+$('#exportBtn').addEventListener('click',()=>{
+  const data={app:'semester-board',version:1,exported:new Date().toISOString(),sample:isSample,audit,state,week:{open:weekOpen(),pos:weekPos}};
+  const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  const d=new Date(); a.download=`semester-plan-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  toast('Plan exported. Keep the file somewhere safe, like your Academic Planner folder.','ok');
+});
+$('#importPlan').addEventListener('change',async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{
+    const d=JSON.parse(await f.text());
+    if(d.app!=='semester-board'||!d.state||!d.state.cards) throw new Error('not a plan');
+    if(d.audit&&d.audit.requirements) audit=d.audit;
+    state=d.state; isSample=!!d.sample;
+    if(d.week&&d.week.pos){ weekPos=d.week.pos; try{localStorage.setItem(LS+'-weekpos',JSON.stringify(weekPos))}catch(err){} }
+    persist(); setWho(); $('#residency').value=state.prefs?.residency||'res'; render(); refreshAll();
+    toast(`Plan from ${new Date(d.exported).toLocaleDateString()} restored.`,'ok');
+  }catch(err){ console.error(err); toast('That file isn\'t a Semester Board plan. Pick a file made with Export plan.','err'); }
+});
+$('#residency').addEventListener('change',e=>{(state.prefs??={after:0,freeFri:false,maxCr:18}).residency=e.target.value;persist();render();});
+$('#reset').addEventListener('click',()=>{ if($('#reset').dataset.armed){ if(isSample){ audit=emptyAudit(); isSample=false; setWho(); } state=buildFromAudit(audit,null); state.sections={}; persist(); render(); $('#reset').textContent='Reset plan'; delete $('#reset').dataset.armed; toast('Plan reset.','ok'); } else { $('#reset').dataset.armed='1'; $('#reset').textContent='Click again to reset'; setTimeout(()=>{$('#reset').textContent='Reset plan';delete $('#reset').dataset.armed;},3000);} });
+window.addEventListener('resize',()=>requestAnimationFrame(drawArrows));
+let isSample=false; // only true for plans saved back when the board opened with a sample student; Reset plan clears it
+const saved=load(LS);
+audit=emptyAudit();
+if(saved&&saved.state){ if(saved.audit&&saved.audit.requirements){ audit=saved.audit; isSample=!!saved.sample; } else if(saved.audit){ audit={...audit,...saved.audit}; isSample=false; }
+  state=buildFromAudit(audit,saved.state); state.prefs=saved.state.prefs; state.scholarships=saved.state.scholarships; state.feeSkip=saved.state.feeSkip; state.applyLeft=saved.state.applyLeft; state.saved=saved.state.saved; }
+else state=buildFromAudit(audit,null);
+setWho(); $('#residency').value=state.prefs?.residency||'res'; render(); refreshAll();
+try{ if(localStorage.getItem(LS+'-week')==='open') toggleWeek(true); }catch(e){}
+requestAnimationFrame(()=>{const c=document.querySelector('.col.current');if(c){const p=c.previousElementSibling;$('#boardwrap').scrollLeft=(p&&p.classList.contains('col')?p:c).offsetLeft-4;}});
+/*FINANCIAL_VISIBILITY*/
+</script>
