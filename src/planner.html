@@ -121,6 +121,7 @@ input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px 
 .card.hl{box-shadow:0 0 0 2px var(--accent)}
 .card .grade{font-family:var(--mono);font-size:.72rem;font-weight:600}
 
+html.hide-money [data-financial-content]{display:none!important}
 svg#arrows{position:absolute;left:0;top:0;pointer-events:none;z-index:1;overflow:visible}
 svg#arrows path{fill:none;stroke-width:2;transition:opacity .15s}
 .a-ok{stroke:var(--arrow)}
@@ -200,7 +201,7 @@ body.sug-open .week:not([style*="left"]){right:calc(392px + env(safe-area-inset-
     <div class="actions">
       <label class="btn" for="file">Import DARS PDF<input id="file" type="file" accept="application/pdf,.pdf" hidden></label>
       <select id="residency" aria-label="Tuition rate" data-financial-content><option value="res">Ohio resident</option><option value="non">Non-resident</option></select>
-      <button type="button" id="financeVisibilityToggle" aria-label="Toggle financial info visibility" aria-pressed="false">Hide financial info</button>
+      <button type="button" id="financeVisibilityToggle">Hide financial info</button>
       <button type="button" id="refresh">Refresh schedules</button>
       <button type="button" id="exportBtn">Export plan</button>
       <label class="btn" for="importPlan">Import plan<input id="importPlan" type="file" accept="application/json,.json" hidden></label>
@@ -615,6 +616,7 @@ function humanNeeds(n){ if(!n) return 'Add courses here'; const t=n.toUpperCase(
 let edges=[];
 function drawArrows(){
   const board=$('#board'), svg=$('#arrows'); const br=board.getBoundingClientRect();
+  svg.setAttribute('width',0); svg.setAttribute('height',0); // so the old drawing doesn't count toward the board's size
   svg.setAttribute('width',board.scrollWidth); svg.setAttribute('height',board.scrollHeight);
   edges=[]; let paths='';
   const el={}; board.querySelectorAll('.card').forEach(n=>el[n.dataset.code]=n);
@@ -974,6 +976,11 @@ $('#importPlan').addEventListener('change',async e=>{
   }catch(err){ console.error(err); toast('That file isn\'t a Semester Board plan. Pick a file made with Export plan.','err'); }
 });
 $('#residency').addEventListener('change',e=>{(state.prefs??={after:0,freeFri:false,maxCr:18}).residency=e.target.value;persist();render();});
+$('#financeVisibilityToggle').addEventListener('click',e=>{
+  const hidden=document.documentElement.classList.toggle('hide-money');
+  e.currentTarget.textContent=hidden?'Show financial info':'Hide financial info';
+  drawArrows(); // the cards just moved up or down
+});
 $('#reset').addEventListener('click',()=>{ if($('#reset').dataset.armed){ if(isSample){ audit=emptyAudit(); isSample=false; setWho(); } state=buildFromAudit(audit,null); state.sections={}; persist(); render(); $('#reset').textContent='Reset plan'; delete $('#reset').dataset.armed; toast('Plan reset.','ok'); } else { $('#reset').dataset.armed='1'; $('#reset').textContent='Click again to reset'; setTimeout(()=>{$('#reset').textContent='Reset plan';delete $('#reset').dataset.armed;},3000);} });
 window.addEventListener('resize',()=>requestAnimationFrame(drawArrows));
 let isSample=false; // only true for plans saved back when the board opened with a sample student; Reset plan clears it
@@ -985,5 +992,4 @@ else state=buildFromAudit(audit,null);
 setWho(); $('#residency').value=state.prefs?.residency||'res'; render(); refreshAll();
 try{ if(localStorage.getItem(LS+'-week')==='open') toggleWeek(true); }catch(e){}
 requestAnimationFrame(()=>{const c=document.querySelector('.col.current');if(c){const p=c.previousElementSibling;$('#boardwrap').scrollLeft=(p&&p.classList.contains('col')?p:c).offsetLeft-4;}});
-/*FINANCIAL_VISIBILITY*/
 </script>
