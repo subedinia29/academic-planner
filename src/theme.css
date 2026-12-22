@@ -1,11 +1,11 @@
-/* Shared look for all three pages, based on Ohio University's public web colors:
+/* Shared look for both pages, based on Ohio University's public web colors:
    Cutler Green #00694E, Under the Elms #024230, Marigold #AA8A00, Web Light Gray #F4F3F2, Web Middle Gray #524D47.
    No university logo or wordmark: this is a student project. */
 :root{
   --bg:#ffffff; --surface:#ffffff; --sunk:#f4f3f2; --ink:#1c1a18; --muted:#5f5952; --line:#d8d4ce;
   --accent:#00694e; --accent-dark:#024230; --accent-soft:#e3f0eb;
   --done:#00694e; --done-soft:#e3f0eb; --prog:#7d6500; --prog-line:#c4ad4d; --prog-soft:#f9f5e3; --need:#b8330b; --need-soft:#fce8e1;
-  --plan:#756e65; --arrow:#8f877c; --void:#8f877c; --free:#00694e; --free-soft:#d3e9e1; --busy:#b9b3aa;
+  --plan:#756e65; --arrow:#8f877c; --void:#8f877c;
   --display:"Source Serif 4","Times New Roman",serif;
   --body:"Figtree",Arial,Verdana,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;

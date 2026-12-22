@@ -1,4 +1,4 @@
-# Builds the three pages in the folder above from the sources here.
+# Builds the two pages in the folder above from the sources here.
 import os
 here=os.path.dirname(os.path.abspath(__file__)); out=os.path.dirname(here)
 r=lambda f:open(os.path.join(here,f),encoding='utf-8').read()
@@ -6,7 +6,7 @@ FONTS='''<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=JetBrains+Mono:wght@400;600&display=swap">
 '''
 UNOFFICIAL='Student project. Not an official Ohio University website.'
-PAGES=[('planner.html','semester-board.html','Semester Board'),('app.html','dars-decoder.html','DARS Decoder'),('rooms.html','empty-rooms.html','Empty Rooms')]
+PAGES=[('planner.html','semester-board.html','Semester Board'),('app.html','dars-decoder.html','DARS Decoder')]
 def header(current):
   links=''.join(f'<a href="{dst}"{" aria-current=page" if dst==current else ""}>{name}</a>' for _,dst,name in PAGES)
   return f'''<header class="site">
