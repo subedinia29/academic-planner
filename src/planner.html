@@ -45,13 +45,6 @@ body{font-size:15px;line-height:1.45}
 .frow b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
 .frow.tot{border-top:1px solid var(--line);margin-top:2px;padding-top:2px;color:var(--ink);font-weight:700}
 .frow.tot b{font-weight:700}
-.frow.run b{font-weight:600;color:var(--accent)}
-.frow.save{align-items:center;padding-bottom:3px;margin-bottom:2px;border-bottom:1px dashed var(--line)}
-.frow.save span{color:var(--accent);font-weight:600;display:flex;align-items:center}
-.frow.save input{width:5.5em;font-size:.76rem;padding:1px 4px;text-align:right;color:var(--accent);font-variant-numeric:tabular-nums}
-.frow.savin b,.frow.savout b{color:var(--accent)}
-.frow.savout{font-size:.72rem}
-.fees.skipped .frow.save,.fees.skipped .frow.savin,.fees.skipped .frow.savout{opacity:1;text-decoration:none}
 .frow.sch{align-items:center}
 .frow.sch span{color:var(--done);font-weight:600;display:flex;align-items:center}
 .frow.sch input{width:5.5em;font-size:.76rem;padding:1px 4px;text-align:right;color:var(--done);font-variant-numeric:tabular-nums}
@@ -60,13 +53,6 @@ body{font-size:15px;line-height:1.45}
 .addcls button{font-size:.75rem;padding:3px 8px}
 .slot.covered{border-style:solid;border-color:var(--done);background:var(--done-soft)}
 .slot .ok{color:var(--done);font-weight:600}
-.frow.sch .lbl{color:var(--muted);font-weight:400}
-.fees .left{background:var(--done-soft);padding:3px 6px;margin-top:3px;display:flex;flex-direction:column;gap:1px}
-.fees .left b.ok{color:var(--done)}
-.frow.inc{justify-content:flex-start;cursor:pointer;font-size:.72rem}
-.frow.inc input{margin:0 4px 0 0;vertical-align:-2px}
-.fees.skipped .frow:not(.inc):not(.run):not(.sch):not(.save):not(.savin):not(.savout){opacity:.45;text-decoration:line-through}
-.feewarn{color:var(--prog);font-size:.72rem}
 .col header .meta{font-size:.78rem;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
 .tag{font-size:.7rem;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--surface);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
 .tag.posted{color:var(--done);border-color:var(--done)}
@@ -300,7 +286,7 @@ function buildFromAudit(A,prev){
     for(const col of prev.cols) if(!st.cols.includes(col)) st.cols.push(col);
     st.cols.sort((a,b)=>a==='Before OU'?-1:b==='Before OU'?1:parseTerm(a).order-parseTerm(b).order);
     st.sections=prev.sections||{};
-    for(const k of ['prefs','scholarships','saved','feeSkip','applyLeft']) if(prev[k]) st[k]=prev[k];
+    for(const k of ['prefs','scholarships']) if(prev[k]) st[k]=prev[k];
     trimSpots(st);
   }
   return st;
@@ -530,32 +516,17 @@ function cardHtml(c){
     ${c.userAdded&&!c.term?`<button type="button" class="rm" data-del="${esc(c.code)}">Remove</button>`:''}
   </div>`;
 }
-// Saved money is its own pot: what you save in a semester carries forward and pays
-// the next counted semester's bill (then the next, until it runs out). It ignores
-// "Count in running total", so a semester you don't pay can still add to savings.
-function costTable(){
-  const out={}; let pot=0;
-  for(const t of state.cols){
-    if(t==='Before OU'||termOrder(t)<termOrder(state.current)) continue;
-    const k=costs(Object.values(state.cards).filter(c=>c.term===t).reduce((x,c)=>x+(+c.credits||0),0),isResident());
-    const own=Math.max(0,+(state.scholarships||{})[t]||0);
-    const used=Math.min(own,k.total), extra=own-used, applied=(state.applyLeft||{})[t]?extra:0;
-    // leftover that's applied comes off the running total, not this semester's bill
-    const due=k.total-used, counted=!(state.feeSkip||[]).includes(t), potIn=pot;
-    const fromSav=counted?Math.min(pot,due):0; pot-=fromSav;
-    const saved=Math.max(0,+(state.saved||{})[t]||0); pot+=saved;
-    out[t]={...k,gross:k.total,sch:own,carryIn:0,used,total:due,extra,applied,unused:extra-applied,potIn,fromSav,saved,pot,net:due-fromSav};
-  }
-  return out;
+// What one semester costs. A scholarship only lowers its own semester's bill.
+function termCost(t){
+  const k=costs(Object.values(state.cards).filter(c=>c.term===t).reduce((x,c)=>x+(+c.credits||0),0),isResident());
+  const sch=Math.max(0,+(state.scholarships||{})[t]||0), used=Math.min(sch,k.total);
+  return {tuition:k.tuition,cel:k.cel,sch,used,total:k.total-used};
 }
-let _ct=null;
-function termCost(t){ return (_ct||costTable())[t]||{tuition:0,cel:0,sch:0,carryIn:0,used:0,total:0,extra:0,applied:0,unused:0,potIn:0,fromSav:0,saved:0,pot:0,net:0}; }
-function runningUpTo(term){
-  return state.cols.filter(t=>t!=='Before OU'&&termOrder(t)>=termOrder(state.current)&&termOrder(t)<=termOrder(term)&&!(state.feeSkip||[]).includes(t))
-    .reduce((a,t)=>{const k=termCost(t);return {tuition:a.tuition+k.tuition,cel:a.cel+k.cel,sch:a.sch+k.used+k.applied,sav:a.sav+k.fromSav,total:a.total+k.net-k.applied,unused:a.unused+k.unused};},{tuition:0,cel:0,sch:0,sav:0,total:0,unused:0});
+function planCost(){
+  return state.cols.filter(t=>t!=='Before OU'&&termOrder(t)>=termOrder(state.current))
+    .reduce((a,t)=>{const k=termCost(t);return {tuition:a.tuition+k.tuition,cel:a.cel+k.cel,sch:a.sch+k.used,total:a.total+k.total};},{tuition:0,cel:0,sch:0,total:0});
 }
 function render(){
-  _ct=costTable();
   const board=$('#board'); const svg=$('#arrows');
   const cards=Object.values(state.cards);
   board.innerHTML='';
@@ -571,21 +542,11 @@ function render(){
     col.dataset.term=term;
     const removable=!past&&!isCur&&!inCol.length;
     col.innerHTML=`<header><div class="t"><b>${esc(term)}</b>${removable?`<button type="button" class="rm" data-rmcol="${esc(term)}" aria-label="Remove ${esc(term)}">✕</button>`:''}</div>
-      ${!past?(()=>{const k=termCost(term), run=runningUpTo(term); return `<div class="fees ${(state.feeSkip||[]).includes(term)?'skipped':''}" data-financial-content title="${isResident()?'Ohio resident':'Non-resident'} rate, OHIO Guarantee 2025-26">
-        <div class="frow save"><label for="sav-${esc(term.replace(' ','-'))}">Saved money</label><span>+$<input type="number" min="0" step="50" inputmode="decimal" id="sav-${esc(term.replace(' ','-'))}" data-sav="${esc(term)}" value="${k.saved||''}" placeholder="0" aria-label="Money saved during ${esc(term)}"></span></div>
-        ${k.potIn?`<div class="frow savin"><span>Savings available</span><b>${money(k.potIn)}</b></div>`:''}
+      ${!past?(()=>{const k=termCost(term); return `<div class="fees" data-financial-content title="${isResident()?'Ohio resident':'Non-resident'} rate, OHIO Guarantee 2025-26${termOrder(term)>termOrder(TUITION.lastTerm)?'. The guarantee has ended by then, so the rate may change.':''}">
         <div class="frow"><span>Tuition</span><b>${money(k.tuition)}</b></div>
         <div class="frow"><span>Experiential fee</span><b>${money(k.cel)}</b></div>
         <div class="frow sch"><label for="sch-${esc(term.replace(' ','-'))}">Scholarships</label><span>−$<input type="number" min="0" step="50" inputmode="decimal" id="sch-${esc(term.replace(' ','-'))}" data-sch="${esc(term)}" value="${k.sch||''}" placeholder="0" aria-label="Scholarship money for ${esc(term)}"></span></div>
-        ${k.carryIn?`<div class="frow sch"><span class="lbl">Carried over</span><span>−${money(Math.min(k.carryIn,k.gross))}</span></div>`:''}
-        <div class="frow tot"><span>Total due</span><b>${money(k.total)}</b></div>
-        ${k.fromSav?`<div class="frow sch"><span class="lbl">Paid from savings</span><span>−${money(k.fromSav)}</span></div><div class="frow tot"><span>Left to pay</span><b>${money(k.net)}</b></div>`:''}
-        ${k.extra?`<div class="left"><div class="frow"><span>Leftover scholarship</span><b class="ok">${money(k.extra)}</b></div>
-          <label class="frow inc"><span><input type="checkbox" data-carry="${esc(term)}" ${(state.applyLeft||{})[term]?'checked':''}> Apply to running total</span></label></div>`:''}
-        <label class="frow inc"><span><input type="checkbox" data-feeinc="${esc(term)}" ${(state.feeSkip||[]).includes(term)?'':'checked'}> Count in running total</span></label>
-        <div class="frow run"><span>Running total</span><b>${money(run.total)}</b></div>
-        ${k.pot?`<div class="frow savout"><span>Savings carried to next semester</span><b>${money(k.pot)}</b></div>`:''}
-        ${termOrder(term)>termOrder(TUITION.lastTerm)?'<div class="feewarn">Guarantee ended, rate may change</div>':''}</div>`})():''}
+        <div class="frow tot"><span>Total due</span><b>${money(k.total)}</b></div></div>`})():''}
       <div class="meta"><span>${cr} cr</span>${!past&&!isCur?`<button type="button" class="sugbtn" data-sug="${esc(term)}">Suggest</button>`:''}${isCur?'<span class="tag">in progress</span>':''}${!past&&!isCur?(known?'<span class="tag posted">schedule posted</span>':'<span class="tag">no schedule yet</span>'):''}${cr>18?'<span class="tag heavy">heavy load</span>':''}</div></header>
       <div class="cards">${inCol.sort((a,b)=>a.code.localeCompare(b.code)).map(cardHtml).join('')}
         ${!past&&!isCur?`<form class="addcls" data-addto="${esc(term)}"><input name="code" placeholder="+ Add any class" aria-label="Add a class to ${esc(term)}" autocomplete="off"><button type="submit">Add</button></form>`:''}</div>`;
@@ -613,7 +574,7 @@ function render(){
   const S=audit?.summary||{};
   const planned=cards.filter(c=>c.term&&!c.locked).reduce((a,c)=>a+(+c.credits||0),0);
   const lastPlanned=state.cols.filter(t=>cards.some(c=>c.term===t)).pop();
-  $('#stats').innerHTML=`<span><b>${S.earned??'—'}</b> earned</span><span><b>${S.inProgress??0}</b> in progress</span><span><b>${planned}</b> planned</span><span>Total <b>${(S.earned||0)+(S.inProgress||0)+planned}</b> / 120</span><span>${unplaced.length} unplaced</span><span>Finish: <b>${esc(lastPlanned||'—')}</b></span>${(()=>{const t=runningUpTo(state.cols[state.cols.length-1]);return `<span data-financial-content title="From ${esc(state.current)} through your last planned semester">Tuition <b>${money(t.tuition)}</b> + fee <b>${money(t.cel)}</b>${t.sch?` − scholarships <b>${money(t.sch)}</b>`:''}${t.sav?` − savings <b>${money(t.sav)}</b>`:''} = <b>${money(t.total)}</b>${(()=>{const last=state.cols[state.cols.length-1];const p=termCost(last).pot;return p?` · <span style="color:var(--done)">${money(p)} saved, not yet used</span>`:''})()}${t.unused?` · <span style="color:var(--done)">${money(t.unused)} unused scholarship</span>`:''}</span>`})()}`;
+  $('#stats').innerHTML=`<span><b>${S.earned??'—'}</b> earned</span><span><b>${S.inProgress??0}</b> in progress</span><span><b>${planned}</b> planned</span><span>Total <b>${(S.earned||0)+(S.inProgress||0)+planned}</b> / 120</span><span>${unplaced.length} unplaced</span><span>Finish: <b>${esc(lastPlanned||'—')}</b></span>${(()=>{const t=planCost();return `<span data-financial-content title="From ${esc(state.current)} through your last planned semester">Tuition <b>${money(t.tuition)}</b> + fee <b>${money(t.cel)}</b>${t.sch?` − scholarships <b>${money(t.sch)}</b>`:''} = <b>${money(t.total)}</b></span>`})()}`;
   wire();
   requestAnimationFrame(drawArrows);
   renderWeek();
@@ -682,12 +643,9 @@ function wire(){
     if(hit){ s.value=old; toast(`That section of ${code} overlaps ${hit.code} (${hit.m[0]} ${fmt(hit.m[1])}–${fmt(hit.m[2])}).`,'err'); return; }
     state.sections[key]=cur; persist(); render();
   }));
-  document.querySelectorAll('[data-sav]').forEach(inp=>inp.addEventListener('change',()=>{const v=Math.max(0,parseFloat(inp.value)||0); (state.saved??={})[inp.dataset.sav]=v; persist(); const id=inp.id; render(); const n=document.getElementById(id); n&&n.focus();}));
   document.querySelectorAll('[data-sch]').forEach(inp=>inp.addEventListener('change',()=>{const v=Math.max(0,parseFloat(inp.value)||0); (state.scholarships??={})[inp.dataset.sch]=v; persist(); const id=inp.id; render(); const n=document.getElementById(id); n&&n.focus();}));
-  document.querySelectorAll('[data-carry]').forEach(b=>b.addEventListener('change',()=>{(state.applyLeft??={})[b.dataset.carry]=b.checked; persist(); render();}));
   document.querySelectorAll('form[data-addto]').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault(); addAnyClass(f.dataset.addto,f.code.value);}));
   document.querySelectorAll('form[data-fill]').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault(); fillSpot(f.dataset.fill,f.code.value);}));
-  document.querySelectorAll('[data-feeinc]').forEach(b=>b.addEventListener('change',()=>{const t=b.dataset.feeinc; const set=new Set(state.feeSkip||[]); b.checked?set.delete(t):set.add(t); state.feeSkip=[...set]; persist(); render();}));
   document.querySelectorAll('[data-done]').forEach(b=>b.addEventListener('change',()=>{state.cards[b.dataset.done].markedDone=b.checked;persist();render();}));
   document.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{delete state.cards[b.dataset.del];persist();render();}));
   document.querySelectorAll('[data-rmcol]').forEach(b=>b.addEventListener('click',()=>{state.cols=state.cols.filter(c=>c!==b.dataset.rmcol);persist();render();}));
