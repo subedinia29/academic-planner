@@ -121,6 +121,10 @@ input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px 
 .card.hl{box-shadow:0 0 0 2px var(--accent)}
 .card .grade{font-family:var(--mono);font-size:.72rem;font-weight:600}
 
+/* a held spot: a requirement the student still has to choose a class for */
+.card.spot{border:2px dashed var(--accent)}
+.card.spot .addcls{margin:2px 0 0}
+.build{width:100%;margin-top:8px}
 html.hide-money [data-financial-content]{display:none!important}
 svg#arrows{position:absolute;left:0;top:0;pointer-events:none;z-index:1;overflow:visible}
 svg#arrows path{fill:none;stroke-width:2;transition:opacity .15s}
@@ -216,6 +220,7 @@ body.sug-open .week:not([style*="left"]){right:calc(392px + env(safe-area-inset-
           <span><svg width="30" height="8"><path d="M1 4h28" stroke="var(--arrow)" stroke-width="2"/></svg> prereq</span>
           <span><svg width="30" height="8"><path d="M1 4h28" stroke="var(--arrow)" stroke-width="2" stroke-dasharray="6 5"/></svg> can be concurrent</span>
         </div>
+        <button type="button" id="buildPlan" class="build" hidden>Build starter schedule</button>
         <div id="banner" style="margin-top:8px"></div>
       </header>
       <div class="list" id="trayList"></div>
@@ -293,7 +298,7 @@ function buildFromAudit(A,prev){
       if(!(s.status==='needed'||s.status==='partial')) continue;
       const n=+((s.needs.match(/(\d+)\s*(COURSES?|CRSE)/)||[])[1]||0);
       const opts=[...new Set(s.options.flatMap(o=>o.split(/\s+OR\s+/)).map(o=>o.trim()).filter(o=>/^[A-Z]{1,4}\d? \d{4}[A-Z]?$/.test(o)))];
-      const label=/^Complete/.test(s.title)?r.title+(r.subs.length>1?` (part ${s.num})`:''):s.title;
+      const label=/^Complete at least [\d.]+ hours/i.test(s.title)?r.title+' elective':/^Complete/.test(s.title)?r.title+(r.subs.length>1?` (part ${s.num})`:''):s.title;
       if(n&&opts.length&&opts.length<=n){
         for(const o of opts) if(!cards[o]) cards[o]={code:o,title:offer[o]?.t||'',credits:offer[o]?.cr||3,term:null,kind:'planned',req:label};
       } else {
@@ -315,6 +320,8 @@ function buildFromAudit(A,prev){
     for(const col of prev.cols) if(!st.cols.includes(col)) st.cols.push(col);
     st.cols.sort((a,b)=>a==='Before OU'?-1:b==='Before OU'?1:parseTerm(a).order-parseTerm(b).order);
     st.sections=prev.sections||{};
+    for(const k of ['prefs','scholarships','saved','feeSkip','applyLeft']) if(prev[k]) st[k]=prev[k];
+    trimSpots(st);
   }
   return st;
 }
@@ -396,6 +403,8 @@ function pattern(code){
   const o=offer[code]; if(!o) return '';
   const seasons=new Set(Object.keys(o.s).map(s=>({1:'Fall',5:'Spring',7:'Summer'}[s.slice(-1)])));
   if(seasons.has('Fall')&&seasons.has('Spring')) return 'Fall & Spring';
+  const checked=d=>[...fetched].some(k=>k.endsWith(':'+code.split(' ')[0])&&k[3]===d); // term codes end in 1 for fall, 5 for spring
+  if(!checked('1')||!checked('5')) return '';
   return [...seasons].join(' & ')+' only';
 }
 const toMin=t=>{if(!t||t==='None')return null;const [h,m]=t.split(':').map(Number);return h*60+m};
@@ -431,7 +440,7 @@ function secOk(s,f){ return s[2].every(m=>{ const st=toMin(m[1]); if(st==null) r
 function checkMove(code,term){
   const c=state.cards[code];
   if(term===null) return {ok:true};
-  if(term==='Before OU'||termOrder(term)<termOrder(state.current)) return {ok:false,msg:`${term} is already over. Plan ${code} in an upcoming semester.`};
+  if(term==='Before OU'||termOrder(term)<termOrder(state.current)) return {ok:false,msg:`${term} is already over. Plan ${c.spot?'this spot':code} in an upcoming semester.`};
   if(term===state.current) return {ok:false,msg:`${state.current} registration is closed in this plan. Use an upcoming semester.`};
   if(scheduleKnown(code,term)){
     const secs=sectionsFor(code,term);
@@ -460,8 +469,10 @@ function moveCard(code,term){
   const res=checkMove(code,term);
   if(!res.ok){ toast(res.msg,'err'); return false; }
   const c=state.cards[code]; const old=c.term; c.term=term;
+  if(c.spot&&!term) delete state.cards[code]; // the requirement itself stays in the tray
   if(old) delete state.sections[code+'@'+old];
   if(res.pick) state.sections[code+'@'+term]=res.pick;
+  trimSpots(state,term);
   persist(); render(); return true;
 }
 
@@ -484,10 +495,15 @@ function isResident(){ return (state.prefs?.residency??'res')==='res'; }
 
 /* ---------- double counting: a course in a requirement's list counts there too (e.g. CS 4560 -> Capstone, Learning & Doing) ---------- */
 const slotCodes=sl=>new Set(sl.options.flatMap(o=>o.split(' OR ')));
-const slotNeed=sl=>+((sl.needs.match(/(\d+)\s*(COURSES?|CRSE)/)||[])[1]||1);
-function slotCover(sl){ const codes=slotCodes(sl); return Object.values(state.cards).filter(c=>c.slot===sl.id||(codes.has(c.code)&&!c.locked)); }
-function slotDone(sl){ return slotCover(sl).filter(c=>c.term).length>=slotNeed(sl); }
-function alsoCounts(c){ if(c.locked) return []; return state.slots.filter(sl=>sl.id!==c.slot&&slotCodes(sl).has(c.code)).map(sl=>brickOf(sl.label)||sl.label); }
+function slotCover(sl,st=state){ const codes=slotCodes(sl); return Object.values(st.cards).filter(c=>!c.spot&&(c.slot===sl.id||(codes.has(c.code)&&!c.locked))); }
+// how many more classes a requirement needs; "9 HOURS" with no course count is treated as 3-credit classes
+function slotLeft(sl,st=state){
+  const placed=slotCover(sl,st).filter(c=>c.term), n=sl.needs.match(/(\d+)\s*(COURSES?|CRSE)/), h=sl.needs.match(/([\d.]+)\s*HOURS?/);
+  if(!n&&h) return Math.max(0,Math.ceil((+h[1]-placed.reduce((a,c)=>a+(+c.credits||0),0))/3));
+  return Math.max(0,(n?+n[1]:1)-placed.length);
+}
+function slotDone(sl){ return !slotLeft(sl); }
+function alsoCounts(c){ if(c.locked||c.spot) return []; return state.slots.filter(sl=>sl.id!==c.slot&&slotCodes(sl).has(c.code)).map(sl=>brickOf(sl.label)||sl.label); }
 
 /* ---------- rendering ---------- */
 function cardStatus(c){
@@ -496,6 +512,7 @@ function cardStatus(c){
   return 'planned';
 }
 function cardHtml(c){
+  if(c.spot) return spotHtml(c);
   const st=cardStatus(c);
   const badges=[]; let secHtml='';
   if(c.term&&!c.locked){
@@ -594,12 +611,14 @@ function render(){
   const unplaced=cards.filter(c=>!c.term);
   const groups={}; unplaced.forEach(c=>{(groups[c.req||'Added by you']??=[]).push(c)});
   tray.innerHTML=Object.entries(groups).map(([g,list])=>`<div class="reqgroup"><h3>${esc(g)}<button type="button" class="reclink" data-rec="${esc(g)}">Recommend</button></h3>${list.map(cardHtml).join('')}</div>`).join('')+
-    state.slots.map((s,i)=>{const cov=slotCover(s), placed=cov.filter(c=>c.term), pending=cov.filter(c=>!c.term), done=slotDone(s);
+    state.slots.map((s,i)=>{const cov=slotCover(s), placed=cov.filter(c=>c.term), pending=cov.filter(c=>!c.term), held=cards.filter(c=>c.spot&&c.slot===s.id), done=slotDone(s);
       return `<div class="reqgroup"><h3>${esc(s.label)}${done?'':`<button type="button" class="reclink" data-rec="${esc(s.label)}">Recommend</button>`}</h3><div class="slot ${done?'covered':''}">
       ${done?`<span class="ok">✓ Covered by ${placed.map(c=>`${esc(c.code)} (${esc(c.term)})`).join(', ')}</span>`:`<span>${esc(humanNeeds(s.needs))}${placed.length?` · ${placed.length} planned: ${placed.map(c=>esc(c.code)).join(', ')}`:''}</span>`}
+      ${!done&&held.length?`<span class="muted">Spot held in ${[...new Set(held.map(c=>c.term))].map(esc).join(', ')}</span>`:''}
       ${!done&&pending.length?`<span class="muted">Will count once you place ${pending.map(c=>esc(c.code)).join(', ')}</span>`:''}
       <div class="row"><input id="slot-${i}" list="dl-${i}" placeholder="${s.options.length?'Pick or type, e.g. '+esc(s.options[0]):'Type a course, e.g. CS 4830'}" aria-label="Add course for ${esc(s.label)}"><button type="button" data-addslot="${i}">Add</button></div>
       <datalist id="dl-${i}">${s.options.slice(0,400).map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div></div>`}).join('')||(hasAudit()?'<p class="muted">Everything is placed.</p>':'<p class="muted">Import your DARS PDF to see the courses you still need. Until then, you can add any class to a semester.</p>');
+  $('#buildPlan').hidden=!hasAudit()||!(unplaced.length||state.slots.some(s=>slotLeft(s)>cards.filter(c=>c.spot&&c.slot===s.id).length));
   // stats
   const S=audit?.summary||{};
   const planned=cards.filter(c=>c.term&&!c.locked).reduce((a,c)=>a+(+c.credits||0),0);
@@ -659,6 +678,7 @@ function wire(){
   });
   const targets=[...document.querySelectorAll('.col'),$('#tray')];
   targets.forEach(t=>{
+    if(t.dataset.wired) return; t.dataset.wired=1; // the tray isn't redrawn, so only once
     t.addEventListener('dragover',e=>{ if(!dragCode) return; e.preventDefault(); const term=t.dataset.term??null; const r=checkMove(dragCode,term); t.classList.toggle('drop-ok',r.ok); t.classList.toggle('drop-bad',!r.ok); });
     t.addEventListener('dragleave',e=>{ if(!t.contains(e.relatedTarget)) t.classList.remove('drop-ok','drop-bad'); });
     t.addEventListener('drop',e=>{ e.preventDefault(); t.classList.remove('drop-ok','drop-bad'); const code=e.dataTransfer.getData('text/plain'); if(code) moveCard(code,t.dataset.term??null); });
@@ -676,6 +696,7 @@ function wire(){
   document.querySelectorAll('[data-sch]').forEach(inp=>inp.addEventListener('change',()=>{const v=Math.max(0,parseFloat(inp.value)||0); (state.scholarships??={})[inp.dataset.sch]=v; persist(); const id=inp.id; render(); const n=document.getElementById(id); n&&n.focus();}));
   document.querySelectorAll('[data-carry]').forEach(b=>b.addEventListener('change',()=>{(state.applyLeft??={})[b.dataset.carry]=b.checked; persist(); render();}));
   document.querySelectorAll('form[data-addto]').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault(); addAnyClass(f.dataset.addto,f.code.value);}));
+  document.querySelectorAll('form[data-fill]').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault(); fillSpot(f.dataset.fill,f.code.value);}));
   document.querySelectorAll('[data-feeinc]').forEach(b=>b.addEventListener('change',()=>{const t=b.dataset.feeinc; const set=new Set(state.feeSkip||[]); b.checked?set.delete(t):set.add(t); state.feeSkip=[...set]; persist(); render();}));
   document.querySelectorAll('[data-done]').forEach(b=>b.addEventListener('change',()=>{state.cards[b.dataset.done].markedDone=b.checked;persist();render();}));
   document.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{delete state.cards[b.dataset.del];persist();render();}));
@@ -729,7 +750,7 @@ async function queryAll(body){
 function ingest(st,rows,clearSubj){
   if(clearSubj) for(const [c,e] of Object.entries(offer)) if(c.startsWith(clearSubj+' ')) delete e.s[st];
   const seen=new Set();
-  for(const r of rows){ const c=`${r.subject} ${r.catalogNumber}`; const e=offer[c]??={t:r.title,r:'',cr:r.minCreditHours,s:{}}; if(r.requisite) e.r=r.requisite;
+  for(const r of rows){ const c=`${r.subject} ${r.catalogNumber}`; const e=offer[c]??={t:r.title,r:'',cr:r.minCreditHours,s:{}}; if(r.requisite) e.r=r.requisite; e.cr=Math.max(e.cr||0,r.minCreditHours||0);
     if(!clearSubj&&!seen.has(c)){ delete e.s[st]; } seen.add(c);
     const L=e.s[st]??=[]; if(!L.some(x=>x[0]===r.component&&x[1]===r.section)) L.push([r.component,r.section,(r.meetings||[]).map(m=>[(m.days||[]).join(''),m.startTime,m.endTime,m.roomAndBuilding]),(r.primaryInstructor||{}).displayName||'Staff',r.status,r.enrolled,r.maxEnrolled]); }
 }
@@ -750,7 +771,7 @@ async function fetchSubjects(subjects,force,bricks=[]){
   }catch(e){ console.warn('live fetch failed',e); return false; }
 }
 async function refreshAll(force){
-  const subs=[...new Set(Object.values(state.cards).filter(c=>!c.locked).map(c=>c.code.split(' ')[0]))];
+  const subs=[...new Set(Object.values(state.cards).filter(c=>!c.locked&&!c.spot).map(c=>c.code.split(' ')[0]))];
   $('#banner').innerHTML='<div class="banner">Checking OU course offerings…</div>';
   const ok=await fetchSubjects(subs,force,[...new Set(state.slots.map(s=>brickOf(s.label)).filter(Boolean))]);
   $('#banner').innerHTML=ok?'':'<div class="banner">Couldn\'t reach OU\'s course offerings, so this uses a saved copy from Oct 23, 2026.</div>';
@@ -766,7 +787,7 @@ function renderWeek(){
   const terms=upcomingTerms();
   if(!weekTerm||!terms.includes(weekTerm)) weekTerm=terms.find(t=>Object.values(state.cards).some(c=>c.term===t))||terms[0];
   $('#weekTerm').innerHTML=terms.map(t=>`<option ${t===weekTerm?'selected':''}>${esc(t)}</option>`).join('');
-  const cards=Object.values(state.cards).filter(c=>c.term===weekTerm).sort((a,b)=>a.code.localeCompare(b.code));
+  const cards=Object.values(state.cards).filter(c=>c.term===weekTerm&&!c.spot).sort((a,b)=>a.code.localeCompare(b.code));
   const known=cards.length&&scheduleKnown(cards[0].code,weekTerm)||posted.has(strm(weekTerm));
   const blocks=[], extra=[];
   const pv=sug.preview&&sug.term===weekTerm&&sug.preview.pick?sug.preview:null;
@@ -938,6 +959,131 @@ function addSuggestion(x){
   renderSuggest();
 }
 
+/* ---------- starter schedule ---------- */
+const STARTER_MAX=16;   // credits per semester the starter schedule will fill
+const STARTER_TERMS=12; // furthest ahead it will look, in fall and spring semesters
+// Held spots live with the cards so they drag, count credits and save like any class.
+function addSpot(slot,label,term){
+  let n=1; while(state.cards[`SPOT ${slot} ${n}`]) n++;
+  const code=`SPOT ${slot} ${n}`; state.cards[code]={code,spot:true,slot,title:label,credits:3,term,kind:'planned',userAdded:true};
+}
+// drop spots that are over, or whose requirement now has a class; prefers the one in the semester just changed
+function trimSpots(st,term){
+  for(const c of Object.values(st.cards)) if(c.spot&&(!c.term||termOrder(c.term)<=termOrder(st.current)||(c.slot!=='free'&&!st.slots.some(s=>s.id===c.slot)))) delete st.cards[c.code];
+  for(const sl of st.slots){
+    const spots=Object.values(st.cards).filter(c=>c.spot&&c.slot===sl.id).sort((a,b)=>(b.term===term)-(a.term===term)||termOrder(b.term)-termOrder(a.term));
+    spots.slice(0,Math.max(0,spots.length-slotLeft(sl,st))).forEach(c=>delete st.cards[c.code]);
+  }
+}
+function spotHtml(c){
+  const sl=state.slots.find(s=>s.id===c.slot), opts=sl?sl.options.flatMap(o=>o.split(/\s+OR\s*/)).filter(Boolean):[], id='opts-'+c.code.replace(/\W+/g,'-');
+  return `<div class="card spot" data-code="${esc(c.code)}" draggable="true" tabindex="0">
+    <div class="l1"><b>Choose a class</b><span class="muted" style="font-size:.75rem">${c.credits} cr</span></div>
+    <span class="ttl">${esc(c.title)}</span>
+    <form class="addcls" data-fill="${esc(c.code)}"><input name="code" list="${id}" placeholder="${opts.length?'e.g. '+esc(opts[0]):'Any class'}" aria-label="Class for ${esc(c.title)}" autocomplete="off"><button type="submit">Add</button></form>
+    <datalist id="${id}">${opts.slice(0,400).map(o=>`<option value="${esc(o)}">${esc(offer[o]?.t||'')}</option>`).join('')}</datalist>
+  </div>`;
+}
+async function fillSpot(id,raw){
+  const spot=state.cards[id], v=(raw||'').toUpperCase().replace(/\s+/g,' ').trim().replace(/^([A-Z]+)(\d)/,'$1 $2');
+  if(!/^[A-Z]{1,4}\d? \d{4}[A-Z]?$/.test(v)){ toast('Enter a course like CS 4830.','err'); return; }
+  const had=state.cards[v];
+  if(had&&(had.locked||had.term)){ toast(`${v} is already on your board (${had.term}).`,'err'); return; }
+  const term=spot.term, sl=state.slots.find(s=>s.id===spot.slot);
+  if(!had){
+    if(!fetched.has(strm(term)+':'+v.split(' ')[0])) await fetchSubjects([v.split(' ')[0]]);
+    state.cards[v]={code:v,title:offer[v]?.t||'',credits:offer[v]?.cr||3,term:null,kind:'planned',req:spot.title,slot:sl?.id,userAdded:true};
+  }
+  if(!moveCard(v,term)){ if(!had){ delete state.cards[v]; persist(); render(); } return; }
+  if(!sl){ delete state.cards[id]; persist(); render(); }
+  if(sl&&sl.options.length&&!slotCodes(sl).has(v)) toast(`Added ${v}, but it isn't on the DARS list for ${spot.title}. Check with your advisor.`,'err');
+}
+// Like evalReq, but for planning: 'wait' means a prerequisite is still coming, 'unknown' means the board can't tell.
+function readyFor(e,term,hours){
+  if(!e) return 'ok';
+  if(e.course){ const c=state.cards[e.course]; return !c?'unknown':evalReq(e,term)==='ok'?'ok':'wait'; }
+  if(e.senior) return hours>=90?'ok':'wait';
+  if(e.junior) return hours>=60?'ok':'wait';
+  if(e.other!==undefined) return 'unknown';
+  const r=(e.or||e.and).map(x=>readyFor(x,term,hours));
+  return (e.or?['ok','wait']:['wait','unknown']).find(x=>r.includes(x))||(e.or?'unknown':'ok');
+}
+function offeredIn(code,term){
+  if(scheduleKnown(code,term)) return sectionsFor(code,term).length>0;
+  const p=pattern(code); return !p||p.includes(parseTerm(term).season);
+}
+// typical course level of a requirement's list, 1 for 1000-level and so on
+function slotLevel(sl){ const n=[...slotCodes(sl)].map(o=>+(o.match(/\d/)||[9])[0]).sort(); return n[n.length>>1]||0; }
+// Moves spots from the fullest semesters into lighter later ones, as long as no class loses the standing it needs.
+function evenOut(last,hoursBy,load,reqOf){
+  const terms=[]; for(let t=nextTerm(state.current,false);termOrder(t)<=termOrder(last);t=nextTerm(t,false)) terms.push(t);
+  // free electives move first; 1000-level requirements like first-year writing stay early
+  const late=c=>c.slot==='free'?9:slotLevel(state.slots.find(s=>s.id===c.slot));
+  const spots=Object.values(state.cards).filter(c=>c.spot&&late(c)>1).sort((a,b)=>late(b)-late(a));
+  const fine=()=>Object.values(state.cards).every(c=>!c.term||c.locked||c.spot||readyFor(reqOf(c.code),c.term,hoursBy(c.term))!=='wait');
+  if(!fine()) return; // the student's own placements already bend a rule, so leave the rest alone
+  for(let moved=true;moved;){
+    moved=false;
+    search: for(const from of [...terms].sort((a,b)=>load(b)-load(a))) for(const to of [...terms].sort((a,b)=>load(a)-load(b))){
+      if(termOrder(to)<=termOrder(from)||load(from)-load(to)<=3) continue;
+      for(const c of spots.filter(c=>c.term===from)){
+        c.term=to; if(fine()){ moved=true; break search; } c.term=from;
+      }
+    }
+  }
+}
+// Fills each coming fall and spring in turn: required classes first, then spots for requirements with a choice.
+// Only places what isn't on the board yet, so it never moves something the student placed.
+function buildStarter(){
+  const todo=()=>Object.values(state.cards).filter(c=>!c.term&&!c.locked&&!c.spot);
+  const reqOf=code=>parseReq(offer[code]?.r||'');
+  const load=t=>Object.values(state.cards).filter(c=>c.term===t).reduce((a,c)=>a+(+c.credits||0),0);
+  const S=audit?.summary||{}, before=todo().length;
+  const hoursBy=t=>(S.earned||0)+(S.inProgress||0)+Object.values(state.cards).filter(c=>c.term&&!c.locked&&termOrder(c.term)<termOrder(t)).reduce((a,c)=>a+(+c.credits||0),0);
+  // classes at the start of a long prerequisite chain go first, then ones offered only once a year
+  const depth=(code,seen=[])=>seen.includes(code)?0:1+Math.max(0,...todo().filter(c=>courseAtoms(reqOf(c.code)).some(a=>a.course===code)).map(c=>depth(c.code,[...seen,code])));
+  const rank=Object.fromEntries(todo().map(c=>[c.code,depth(c.code)*10+(/^(Fall|Spring) only$/.test(pattern(c.code))?5:0)]));
+  const spotsOf=sl=>Object.values(state.cards).filter(c=>c.spot&&c.slot===sl.id);
+  // classes already waiting in the tray will cover some requirements, so don't hold a spot for those
+  const owed=sl=>slotLeft(sl)-spotsOf(sl).length-slotCover(sl).filter(c=>!c.term).length;
+  const total=+(((audit?.requirements||[]).find(r=>/Graduation Requirement/i.test(r.title))?.description||'').match(/Complete (\d+) semester hours/i)||[])[1]||0;
+  // intro-level requirements get their spots before upper-level ones
+  const slots=[...state.slots].sort((a,b)=>slotLevel(a)-slotLevel(b));
+  const spotsBefore=Object.values(state.cards).filter(c=>c.spot).length;
+  // credits still missing from the degree total once every requirement is met: free electives
+  const freeLeft=()=>total?total-hoursBy('Fall 2999')-todo().reduce((a,c)=>a+(+c.credits||0),0)-slots.reduce((a,sl)=>a+Math.max(0,owed(sl))*3,0):0;
+  let term=state.current, last=null;
+  for(let i=0;i<STARTER_TERMS;i++){
+    term=nextTerm(term,false);
+    const hours=hoursBy(term); let used=load(term);
+    for(let placed=true;placed;){ // again after each class, since it may allow one that can be taken alongside it
+      placed=false;
+      for(const c of todo().sort((a,b)=>rank[b.code]-rank[a.code]||a.code.localeCompare(b.code))){
+        const cr=+c.credits||0;
+        if(used+cr>STARTER_MAX||!offeredIn(c.code,term)||readyFor(reqOf(c.code),term,hours)==='wait') continue;
+        if(scheduleKnown(c.code,term)){ const r=autoPick(c.code,term); if(r.conflict) continue; state.sections[c.code+'@'+term]=r.pick; }
+        c.term=term; used+=cr; placed=true; last=term; break;
+      }
+    }
+    for(const sl of slots){
+      // only hold a spot where the student could really take something from the list
+      const known=[...slotCodes(sl)].filter(o=>offer[o]&&!state.cards[o]&&!/permission/i.test(offer[o].r));
+      const could=known.length?known.filter(o=>offeredIn(o,term)&&readyFor(reqOf(o),term,hours)!=='wait').length:Infinity;
+      let here=spotsOf(sl).filter(c=>c.term===term).length;
+      while(owed(sl)>0&&here<could&&used+3<=STARTER_MAX){ addSpot(sl.id,sl.label,term); used+=3; here++; last=term; }
+    }
+    while(freeLeft()>0&&used+3<=STARTER_MAX){ addSpot('free','Free elective',term); used+=3; last=term; }
+    if(!todo().length&&!slots.some(sl=>owed(sl)>0)&&freeLeft()<=0) break;
+  }
+  if(last) evenOut(last,hoursBy,load,reqOf);
+  for(let t=state.current;last&&t!==last;){ t=nextTerm(t,false); if(!state.cols.includes(t)) state.cols.push(t); }
+  state.cols.sort((a,b)=>a==='Before OU'?-1:b==='Before OU'?1:termOrder(a)-termOrder(b));
+  persist(); render();
+  const cur=document.querySelector('.col.current')||document.querySelector('.col'); if(cur) $('#boardwrap').scrollLeft=cur.offsetLeft-4; // bring the new semesters into view
+  const spots=Object.values(state.cards).filter(c=>c.spot).length-spotsBefore, stuck=todo().length, n=before-stuck;
+  toast(`Starter schedule ready: ${n} class${n===1?'':'es'} placed, ${spots} spot${spots===1?'':'s'} for you to choose.${stuck?` ${stuck} couldn't be placed and ${stuck===1?'is':'are'} still in the list.`:''} Drag anything to change it.`,'ok');
+}
+
 /* ---------- toast ---------- */
 let tt;
 function toast(msg,kind){ const t=$('#toast'); t.textContent=msg; t.className='toast '+kind; t.hidden=false; clearTimeout(tt); tt=setTimeout(()=>t.hidden=true,4200); }
@@ -948,12 +1094,18 @@ async function importPdf(f){
     const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
     const A=parseDars(await darsLines(doc));
     if(!A.requirements.length) throw new Error('not dars');
-    audit=A; state=buildFromAudit(A,state); persist(); setWho(); render(); refreshAll(); toast('Imported your DARS. Your placements were kept.','ok');
+    const hadPlan=Object.values(state.cards).some(c=>!c.locked&&c.term);
+    audit=A; state=buildFromAudit(A,state); persist(); setWho(); render();
+    if(hadPlan){ refreshAll(); toast('Imported your DARS. Your placements were kept.','ok'); return; }
+    toast('Imported your DARS. Building your starter schedule…','ok');
+    await Promise.race([refreshAll(),new Promise(r=>setTimeout(r,15000))]); // don't wait forever on OU's site
+    buildStarter();
   }catch(e){ console.error(e); toast('Couldn\'t read that PDF. Use the DARS audit downloaded as a PDF.','err'); }
 }
 function setWho(){ const s=audit?.student||{}; const n=(s.name||'').split(',').map(x=>x.trim()).reverse().join(' ').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()); $('#who').textContent=[n,s.program].filter(Boolean).join(' · ')+(isSample?' (sample)':''); }
 if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 $('#file').addEventListener('change',e=>{ if(e.target.files[0]){ isSample=false; importPdf(e.target.files[0]); } });
+$('#buildPlan').addEventListener('click',buildStarter);
 $('#refresh').addEventListener('click',()=>refreshAll(true));
 $('#exportBtn').addEventListener('click',()=>{
   const data={app:'semester-board',version:1,exported:new Date().toISOString(),sample:isSample,audit,state,week:{open:weekOpen(),pos:weekPos}};
@@ -981,13 +1133,13 @@ $('#financeVisibilityToggle').addEventListener('click',e=>{
   e.currentTarget.textContent=hidden?'Show financial info':'Hide financial info';
   drawArrows(); // the cards just moved up or down
 });
-$('#reset').addEventListener('click',()=>{ if($('#reset').dataset.armed){ if(isSample){ audit=emptyAudit(); isSample=false; setWho(); } state=buildFromAudit(audit,null); state.sections={}; persist(); render(); $('#reset').textContent='Reset plan'; delete $('#reset').dataset.armed; toast('Plan reset.','ok'); } else { $('#reset').dataset.armed='1'; $('#reset').textContent='Click again to reset'; setTimeout(()=>{$('#reset').textContent='Reset plan';delete $('#reset').dataset.armed;},3000);} });
+$('#reset').addEventListener('click',()=>{ if($('#reset').dataset.armed){ if(isSample){ audit=emptyAudit(); isSample=false; setWho(); } state=buildFromAudit(audit,null); state.sections={}; if(hasAudit()) buildStarter(); else { persist(); render(); } $('#reset').textContent='Reset plan'; delete $('#reset').dataset.armed; toast(hasAudit()?'Plan reset to your starter schedule.':'Plan reset.','ok'); } else { $('#reset').dataset.armed='1'; $('#reset').textContent='Click again to reset'; setTimeout(()=>{$('#reset').textContent='Reset plan';delete $('#reset').dataset.armed;},3000);} });
 window.addEventListener('resize',()=>requestAnimationFrame(drawArrows));
 let isSample=false; // only true for plans saved back when the board opened with a sample student; Reset plan clears it
 const saved=load(LS);
 audit=emptyAudit();
 if(saved&&saved.state){ if(saved.audit&&saved.audit.requirements){ audit=saved.audit; isSample=!!saved.sample; } else if(saved.audit){ audit={...audit,...saved.audit}; isSample=false; }
-  state=buildFromAudit(audit,saved.state); state.prefs=saved.state.prefs; state.scholarships=saved.state.scholarships; state.feeSkip=saved.state.feeSkip; state.applyLeft=saved.state.applyLeft; state.saved=saved.state.saved; }
+  state=buildFromAudit(audit,saved.state); }
 else state=buildFromAudit(audit,null);
 setWho(); $('#residency').value=state.prefs?.residency||'res'; render(); refreshAll();
 try{ if(localStorage.getItem(LS+'-week')==='open') toggleWeek(true); }catch(e){}

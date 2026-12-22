@@ -24,6 +24,7 @@ with ThreadPoolExecutor(6) as ex:
     for r in rows:
       c=f"{r['subject']} {r['catalogNumber']}"
       e=offer.setdefault(c,{'t':r['title'],'r':r.get('requisite') or '','cr':r.get('minCreditHours'),'s':{}})
+      e['cr']=max(e['cr'] or 0,r.get('minCreditHours') or 0) # labs list 0 credits
       sec=[r['component'],r['section'],[[''.join(m['days'] or []),m['startTime'],m['endTime'],m['roomAndBuilding']] for m in r['meetings']],(r.get('primaryInstructor') or {}).get('displayName','Staff'),r['status'],r['enrolled'],r['maxEnrolled']]
       L=e['s'].setdefault(t,[])
       if not any(x[0]==sec[0] and x[1]==sec[1] for x in L): L.append(sec)
