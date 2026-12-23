@@ -50,7 +50,7 @@ function cleanState(s){
   for(const [k,v] of safeMap(s.scholarships)) if(TERM_NAME.test(k)) scholarships[k]=safeNum(v,1e6);
   const p=s.prefs||{};
   return {cols:[...new Set(s.cols.filter(isCol))].slice(0,80),current:s.current,cards,sections,scholarships,
-    prefs:{residency:oneOf(p.residency,['res','non'],'res'),after:oneOf(p.after,[0,540,600,660,720],0),freeFri:!!p.freeFri,maxCr:Math.max(6,safeNum(p.maxCr,24)||18)}};
+    prefs:{residency:oneOf(p.residency,['res','non'],'res'),classYear:p.classYear>=2014&&p.classYear<2100?Math.floor(p.classYear):0,after:oneOf(p.after,[0,540,600,660,720],0),freeFri:!!p.freeFri,maxCr:Math.max(6,safeNum(p.maxCr,24)||18)}};
 }
 // one section row from OU's course site
 function cleanSection(r){

@@ -45,6 +45,9 @@ body{font-size:15px;line-height:1.45}
 .col header{padding:6px 10px 4px;display:flex;flex-direction:column;gap:2px}
 .col header .t{display:flex;align-items:baseline;gap:8px}
 .col header .t button{margin-left:auto}
+.col header .t button+button{margin-left:0}
+.col header .t:has(.rm){gap:4px}
+.col header .t .rm{border:0;padding:1px 3px}
 .col header .cr{font-size:.78rem;color:var(--muted);white-space:nowrap}
 .col header .cr.heavy{color:var(--need);font-weight:700}
 .col header .t b{font-family:var(--display);font-size:1.08rem;white-space:nowrap;color:var(--accent)}
@@ -202,6 +205,7 @@ body.sug-open .week{right:372px;width:min(520px,calc(100% - 372px))}
         <div class="menu">
           <span class="muted" id="who"></span>
           <select id="residency" aria-label="Tuition rate" data-financial-content><option value="res">Ohio resident</option><option value="non">Non-resident</option></select>
+          <select id="classYear" aria-label="The year you started at OU, which sets your tuition rate" data-financial-content></select>
           <button type="button" id="refresh">Refresh schedules</button>
           <button type="button" id="exportBtn">Export plan</button>
           <label class="btn" for="importPlan">Import plan<input id="importPlan" type="file" accept="application/json,.json" hidden></label>
@@ -253,6 +257,7 @@ body.sug-open .week{right:372px;width:min(520px,calc(100% - 372px))}
 /*LINES*/
 /*PARSE*/
 /*SAFE*/
+/*RATES*/
 const SNAPSHOT=/*OFFER*/;
 </script>
 <script>
@@ -504,20 +509,41 @@ function moveCard(code,term){
   persist(); render(); return true;
 }
 
-/* ---------- tuition (OHIO Guarantee, students entering 2025-26, Athens campus, per semester) ---------- */
-const TUITION={source:'https://www.ohio.edu/bursar/ohio-guarantee/2025-2026',
-  res:[0,678,1356,2034,2712,3390,4068,4746,5424,6102,6780,6780], resFull:7183, resExtra:338,
-  non:[0,1228,2456,3684,4912,6140,7368,8596,9824,11052,12280,12280], nonFull:12790, nonExtra:638,
-  cel:9, celMax:108, firstTerm:'Fall 2025', lastTerm:'Summer 2029'};
-function costs(credits,resident){
+/* ---------- tuition: each class keeps its own OHIO Guarantee rates (src/tuition-rates.js) ---------- */
+// How the Guarantee works: https://www.ohio.edu/guarantee/fixed-tuition-fees/ohio-guarantee-fixed-tuition-fees-principles
+const CLASS_YEARS=Object.keys(CLASS_RATES).map(Number).sort((a,b)=>b-a);
+const classLabel=y=>y<2015?'Before 2015-16':`${y}-${String(y+1).slice(2)}`;
+// semesters counted one by one, fall to spring to summer, so they can be subtracted
+const semNo=term=>{ const {season,year}=parseTerm(term); return season==='Fall'?year*3:(year-1)*3+(season==='Summer'?2:1); };
+// The first fall or spring at OU sets a student's class. Someone who starts in summer joins the class that starts that fall.
+function firstSemester(){
+  const n=Math.min(...Object.values(state.cards).filter(c=>c.locked&&c.term!=='Before OU').map(c=>semNo(c.term)));
+  const first=Number.isFinite(n)?n:semNo(state.current);
+  return first%3===2?first+1:first;
+}
+const autoClass=()=>Math.floor(firstSemester()/3);
+// The class a semester is billed as. Rates hold for 12 semesters in a row, summers and semesters away included (13 for degrees
+// over 128 hours), then move to the next class's rates for 3 semesters at a time.
+function billedAs(term){
+  const own=state.prefs?.classYear||autoClass(), first=own===autoClass()?firstSemester():own*3, n=semNo(term)-first, keeps=degreeTotal()>128?13:12;
+  if(n<0) return n===-1&&semNo(term)%3===2?own-1:Math.floor(semNo(term)/3); // a summer before the first fall uses the class before
+  return n<keeps||own<2015?own:own+1+Math.floor((n-keeps)/3);
+}
+function ratesFor(term){
+  const year=billedAs(term), newest=CLASS_YEARS[0];
+  if(year<2015) return {year,estimate:true,...NO_GUARANTEE};
+  return {year,estimate:year>newest,...CLASS_RATES[Math.min(year,newest)]};
+}
+function rateNote(rate){
+  return `${isResident()?'Ohio resident':'Non-resident'}, ${rate.year<2015?'2026-27 rate for students who started before fall 2015':`${classLabel(rate.year)} OHIO Guarantee rate`}`
+    +(rate.year>CLASS_YEARS[0]?`. OU's rate for that class isn't in the planner yet, so this uses ${classLabel(CLASS_YEARS[0])}.`:'');
+}
+function costs(credits,resident,rate){
   const h=Math.ceil(credits||0); if(!h) return {tuition:0,cel:0,total:0};
-  const T=TUITION; const tbl=resident?T.res:T.non;
-  let base=h<12?tbl[h]:resident?T.resFull:T.nonFull;
-  if(h>20) base+=(h-20)*(resident?T.resExtra:T.nonExtra);
-  const cel=Math.min(T.cel*h,T.celMax);
+  const [hour,full,extra]=resident?rate.res:rate.non;
+  const base=h<12?hour*Math.min(h,10):full+Math.max(0,h-20)*extra, cel=Math.min(rate.fee[0]*h,rate.fee[1]);
   return {tuition:base,cel,total:base+cel};
 }
-const tuition=(c,r)=>costs(c,r).total;
 const money=n=>(n<0?'−$':'$')+Math.abs(Math.round(n)).toLocaleString('en-US')+(n<0?' credit':'');
 function isResident(){ return (state.prefs?.residency??'res')==='res'; }
 
@@ -582,9 +608,9 @@ function cardHtml(c){
 }
 // What one semester costs. A scholarship only lowers its own semester's bill.
 function termCost(t){
-  const k=costs(Object.values(state.cards).filter(c=>c.term===t).reduce((x,c)=>x+(+c.credits||0),0),isResident());
+  const rate=ratesFor(t), k=costs(Object.values(state.cards).filter(c=>c.term===t).reduce((x,c)=>x+(+c.credits||0),0),isResident(),rate);
   const sch=Math.max(0,+(state.scholarships||{})[t]||0), used=Math.min(sch,k.total);
-  return {tuition:k.tuition,cel:k.cel,sch,used,total:k.total-used};
+  return {tuition:k.tuition,cel:k.cel,sch,used,total:k.total-used,rate};
 }
 function planCost(){
   return state.cols.filter(t=>t!=='Before OU')
@@ -608,10 +634,10 @@ function render(){
     if(!past) col.title=isCur?'In progress':known?'Schedule posted':'No schedule posted yet';
     const removable=!past&&!isCur&&!inCol.length&&upcomingTerms().length>1;
     col.innerHTML=`<header><div class="t"><b>${esc(term)}</b><span class="cr ${heavy?'heavy':''}" ${heavy?'title="Heavy load"':''}>${cr} cr${heavy?'<span class="sr"> heavy load</span>':''}</span>${!past&&!isCur?`<button type="button" class="sugbtn" data-sug="${esc(term)}">Suggest</button>`:''}${removable?`<button type="button" class="rm" data-rmcol="${esc(term)}" aria-label="Remove ${esc(term)}">✕</button>`:''}</div>
-      ${term!=='Before OU'?(()=>{const k=termCost(term); return `<div class="fees" data-financial-content title="${isResident()?'Ohio resident':'Non-resident'} rate, OHIO Guarantee 2025-26${termOrder(term)>termOrder(TUITION.lastTerm)?'. The guarantee has ended by then, so the rate may change.':termOrder(term)<termOrder(TUITION.firstTerm)?'. Rates were different before then, so this is an estimate.':''}">
+      ${term!=='Before OU'?(()=>{const k=termCost(term); return `<div class="fees" data-financial-content title="${esc(rateNote(k.rate))}">
         <div class="frow"><span>Tuition <b>${money(k.tuition)}</b></span><span title="Experiential fee">Fee <b>${money(k.cel)}</b></span></div>
         <div class="frow sch"><label for="sch-${esc(term.replace(' ','-'))}">Scholarships</label><span>−$<input type="number" min="0" step="50" inputmode="decimal" id="sch-${esc(term.replace(' ','-'))}" data-sch="${esc(term)}" value="${k.sch||''}" placeholder="0" aria-label="Scholarship money for ${esc(term)}"></span></div>
-        <div class="frow tot"><span>Total due</span><b>${money(k.total)}</b></div></div>`})():''}</header>
+        <div class="frow tot"><span>Total due${k.rate.estimate?' (estimate)':''}</span><b>${money(k.total)}</b></div></div>`})():''}</header>
       <div class="cards">${inCol.sort((a,b)=>a.code.localeCompare(b.code)).map(cardHtml).join('')}
         ${!past&&!isCur?`<form class="addcls" data-addto="${esc(term)}"><input name="code" placeholder="+ Add any class" aria-label="Add a class to ${esc(term)}" autocomplete="off"><button type="submit">Add</button></form>`:''}</div>`;
     board.appendChild(col);
@@ -639,6 +665,8 @@ function render(){
   const planned=cards.filter(c=>c.term&&!c.locked).reduce((a,c)=>a+(+c.credits||0),0);
   const lastPlanned=state.cols.filter(t=>cards.some(c=>c.term===t)).pop();
   $('#stats').innerHTML=`<span><b>${S.earned??'—'}</b> earned</span><span><b>${S.inProgress??0}</b> in progress</span><span><b>${planned}</b> planned</span><span>Total <b>${(S.earned||0)+(S.inProgress||0)+planned}</b> / ${degreeTotal()||120}</span><span>Finish <b>${esc(lastPlanned||'—')}</b></span>${(()=>{const t=planCost();return `<span data-financial-content title="From your first semester through your last planned one: tuition ${money(t.tuition)} + fee ${money(t.cel)}${t.sch?` − scholarships ${money(t.sch)}`:''}">Cost <b>${money(t.total)}</b></span>`})()}`;
+  $('#classYear').innerHTML=`<option value="0">Class of entry: ${classLabel(autoClass())} (auto)</option>`+[...CLASS_YEARS,2014].map(y=>`<option value="${y}">Started ${classLabel(y).toLowerCase()}</option>`).join('');
+  $('#classYear').value=String(state.prefs?.classYear||0);
   wire();
   requestAnimationFrame(drawArrows);
   renderWeek();
@@ -1156,6 +1184,7 @@ async function importPlanFile(f){
 }
 $('#importPlan').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importPlanFile(f); });
 $('#residency').addEventListener('change',e=>{(state.prefs??={after:0,freeFri:false,maxCr:18}).residency=e.target.value;persist();render();});
+$('#classYear').addEventListener('change',e=>{prefs().classYear=+e.target.value;persist();render();});
 $('#financeVisibilityToggle').addEventListener('click',e=>{
   const hidden=document.documentElement.classList.toggle('hide-money');
   e.currentTarget.textContent=hidden?'Show financial info':'Hide financial info';
