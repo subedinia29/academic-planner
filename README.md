@@ -4,6 +4,8 @@
 
 Turn an Ohio University degree audit (DARS) into a semester-by-semester schedule, then drag and drop to make it your own.
 
+**[Open Academic Planner](https://subedinia29.github.io/academic-planner/)**
+
 ![Semester Board with a starter schedule for a made-up computer science student](docs/semester-board.png)
 
 *Student project. Not an official Ohio University website. Your DARS and your advisor have the final word on your degree.*
@@ -24,9 +26,10 @@ Turn an Ohio University degree audit (DARS) into a semester-by-semester schedule
 
 ## Try it
 
-1. Download this repository (**Code**, then **Download ZIP**) and unzip it. Keep the `vendor` folder next to the pages.
-2. Open `semester-board.html` in Chrome.
-3. In DARS, run your audit and save it as a PDF. Then click **Import DARS PDF**.
+1. Open [Academic Planner](https://subedinia29.github.io/academic-planner/) on a computer.
+2. In DARS, run your audit and save it as a PDF. Then click **Import DARS PDF**.
+
+To use it from your own computer instead, download this repository (**Code**, then **Download ZIP**), unzip it, and open `semester-board.html` in Chrome. Keep the `vendor` folder next to the pages.
 
 There is nothing to install.
 
@@ -60,7 +63,7 @@ python3 src/build.py
 
 ## Tests and publishing
 
-Every change runs automated tests in a real browser on GitHub Actions: reading a DARS, building a schedule, dragging classes, tuition, and damaged or hostile files. They use only a made-up student. When the tests pass on `main` and the repository is public, the pages are published to GitHub Pages.
+Every change runs automated tests in a real browser on GitHub Actions: reading a DARS, building a schedule, dragging classes, tuition, and damaged or hostile files. They use only a made-up student. When the tests pass on `main`, the pages are published to GitHub Pages.
 
 To run the tests yourself, with Node.js installed:
 
