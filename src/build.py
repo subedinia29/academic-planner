@@ -20,7 +20,7 @@ FOOTER=f'''<footer class="site-foot"><div><p><b>{UNOFFICIAL}</b> Your official D
 for src,dst,_ in PAGES:
   page=r(src)
   for mark,text in [('<!--FONTS-->',FONTS),('/*THEME*/',r('theme.css')),('<!--HEADER-->',header(dst)),('<!--FOOTER-->',FOOTER),
-                    ('/*LINES*/',r('lines.js')),('/*PARSE*/',r('parse.js')),('/*SAFE*/',r('safe.js')),('/*RATES*/',r('tuition-rates.js')),('/*OFFER*/',r('offer.json').replace('<','\\u003c'))]:
+                    ('/*LINES*/',r('lines.js')),('/*PARSE*/',r('parse.js')),('/*SAFE*/',r('safe.js')),('/*SAMPLE*/',r('sample.js')),('/*RATES*/',r('tuition-rates.js')),('/*OFFER*/',r('offer.json').replace('<','\\u003c'))]:
     page=page.replace(mark,text)
   # Only the scripts built into the page and the PDF reader in vendor/ may run, and the page may only talk to OU's course site.
   sums=' '.join("'sha256-%s'"%base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in re.findall(r'<script>(.*?)</script>',page,re.S))

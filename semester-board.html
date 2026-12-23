@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rwU+hXQ8Z9WXerh3OHU5YeehDVXuKIAui+zsb+iZjPw=' 'sha256-Y47Zo2L3VD4/pKdL2qmfhqgs855fW330EONe918hVBw='; worker-src 'self'; connect-src 'self' https://ais.kube.ohio.edu; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rwU+hXQ8Z9WXerh3OHU5YeehDVXuKIAui+zsb+iZjPw=' 'sha256-LLmCnr374RmP2riUwsZrnhIzIZKhbyAD4ohKSA7FK/E='; worker-src 'self'; connect-src 'self' https://ais.kube.ohio.edu; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Semester Board</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -186,6 +186,11 @@ svg#arrows path[data-from]{fill:none;stroke-width:2;transition:opacity .15s}
 .a-bad{stroke:var(--need)}
 .a-conc{stroke-dasharray:6 5}
 
+.trysample,.samplenote{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.trysample{border-top:1px solid var(--line);padding-top:16px}
+.samplenote{margin-top:10px;font-size:.88rem}
+.samplenote[hidden]{display:none}
+.samplenote button{padding:4px 11px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));max-width:min(560px,calc(100% - 32px));padding:12px 16px;font-weight:600;z-index:50;box-shadow:0 6px 24px rgba(0,0,0,.18)}
 .toast.err{background:var(--need);color:var(--surface)}
 .toast.ok{background:var(--ink);color:var(--bg)}
@@ -302,6 +307,7 @@ body.sug-open .week{right:372px;width:min(520px,calc(100% - 372px))}
         </div>
         <button type="button" id="buildPlan" class="build" hidden>Build starter schedule</button>
         <div id="banner" style="margin-top:8px"></div>
+        <div id="sampleNote" class="samplenote" hidden><b>Sample student</b><span class="muted">A made-up person. Drag classes around, nothing is saved.</span><button type="button" id="sampleOff">Clear the sample</button></div>
       </header>
       <div class="list" id="trayList"></div>
     </aside>
@@ -659,8 +665,39 @@ function buildFromAudit(A,prev){
   }
   return st;
 }
+// A made-up computer science student, so people without a DARS can see the board filled in.
+// Semesters are counted from today, so the sample never goes out of date.
+function sampleAudit(){
+  const now=termToday(), current=now.startsWith('Summer')?now.replace('Summer','Spring'):now; // nothing is in progress over the summer
+  const back=t=>{const {season,year}=parseTerm(t);return season==='Fall'?termKey('Spring',year):termKey('Fall',year-1)};
+  const second=back(current), first=back(second);
+  const took=(term,status,list)=>list.map(([code,title,credits,grade='IP'])=>({code,title,credits,grade,status,termKind:'term',termLabel:term}));
+  const history=[
+    ...took(first,'done',[['CS 2400','Introduction to Computer Science I',4,'A-'],['ENG 1510','Writing and Rhetoric I',3,'B+'],['HIST 1320','Introduction to World History Before 1750',3,'B'],['MATH 2301','Calculus I',4,'B'],['PSY 1010','General Psychology',3,'A-']]),
+    ...took(second,'done',[['COMS 1030','Fundamentals of Public Speaking',3,'A'],['CS 2401','Introduction to Computer Science II',4,'B+'],['CS 3000','Introduction to Discrete Structures',4,'B'],['MATH 2302','Calculus II',4,'B-']]),
+    ...took(current,'ip',[['CS 2653','Professional and Ethical Aspects of Computing',3],['CS 3610','Data Structures',4],['EE 1024','Introduction to Computer Engineering',4],['MATH 3200','Applied Linear Algebra',3]]),
+  ];
+  const hours=status=>history.filter(c=>c.status===status).reduce((a,c)=>a+c.credits,0);
+  const need=(title,needs,options)=>({title,status:'needed',description:'',needs,subs:[{num:1,title,status:'needed',needs,options}]});
+  const core=['CS 3200','CS 3560','CS 3620','CS 4000','CS 4040','CS 4100','CS 4420','CS 4560','CS 4561','EE 3613'];
+  return cleanAudit({
+    student:{name:'Student, Sample',program:'Computer Science'},
+    summary:{earned:hours('done'),inProgress:hours('ip')},
+    history,
+    requirements:[
+      {title:'Graduation Requirement',status:'partial',description:'Complete 120 semester hours',needs:'',subs:[]},
+      need('Computer Science Major',core.length+' COURSES',core),
+      need('Computer Science Major elective','9 HOURS',['CS 4150','CS 4160','CS 4170','CS 4350','CS 4440','CS 4750','CS 4770','CS 4880']),
+      need('Humanities: Texts and Contexts (PHTC)','1 COURSE',['ENG 2010','ENG 2020','ENG 2510','ENG 2520','ENG 2530','ENG 2540']),
+      need('Capstone (CAP)','1 COURSE',['CS 4560','CS 4561']),
+      need('American Civic Literacy','1 COURSE',['HIST 1776Z','PHIL 2400Z']),
+    ]});
+}
+
+let sample=false; // showing the made-up student, which is never saved
 let saveWarned=false;
 function persist(){
+  if(sample) return;
   if(save(LS,{state,audit})||saveWarned) return;
   saveWarned=true; setTimeout(()=>toast('This browser won\'t let the page save. Use More, then Export plan, before you close it.','err'));
 }
@@ -980,7 +1017,8 @@ function render(){
         <datalist id="dl-${i}">${s.options.slice(0,400).map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
         <button type="button" class="reclink" data-rec="${esc(s.label)}">See suggestions</button>
       </details></div>`).join('')+
-    (settled.length?`<details class="settled" data-tray="settled" ${trayOpen.has('settled')?'open':''}><summary>Taken care of (${settled.length})</summary>${settled.map(({s,placed,skip})=>`<div class="reqgroup"><b>${esc(s.label)}</b>${skip?`<span class="muted">Not needed for this plan. Only for students graduating in ${CIVIC_FROM} or later, and this plan finishes in ${esc(planFinish())}.</span>`:`<span class="ok">✓ ${placed.map(c=>`${esc(c.code)}, ${esc(c.term)}`).join('; ')}</span>`}</div>`).join('')}</details>`:'')||(hasAudit()?'<p class="muted">Everything is placed.</p>':'<p class="muted">Import your DARS PDF to see the courses you still need. Until then, you can add any class to a semester.</p>');
+    (settled.length?`<details class="settled" data-tray="settled" ${trayOpen.has('settled')?'open':''}><summary>Taken care of (${settled.length})</summary>${settled.map(({s,placed,skip})=>`<div class="reqgroup"><b>${esc(s.label)}</b>${skip?`<span class="muted">Not needed for this plan. Only for students graduating in ${CIVIC_FROM} or later, and this plan finishes in ${esc(planFinish())}.</span>`:`<span class="ok">✓ ${placed.map(c=>`${esc(c.code)}, ${esc(c.term)}`).join('; ')}</span>`}</div>`).join('')}</details>`:'')||(hasAudit()?'<p class="muted">Everything is placed.</p>':'<p class="muted">Import your DARS PDF to see the courses you still need. Until then, you can add any class to a semester.</p>'+(cards.length?'':'<div class="trysample"><b>Just looking around?</b><button type="button" class="primary" id="sampleOn">Try a sample student</button></div>'));
+  $('#sampleNote').hidden=!sample;
   $('#buildPlan').hidden=!hasAudit()||!(unplaced.length||state.slots.some(s=>slotLeft(s)>cards.filter(c=>c.spot&&c.slot===s.id).length));
   const S=audit?.summary||{};
   const planned=cards.filter(c=>c.term&&!c.locked).reduce((a,c)=>a+(+c.credits||0),0);
@@ -1470,15 +1508,24 @@ async function importPdf(f){
     const A=cleanAudit(await openDars(f));
     if(turn!==importing) return; // a newer file was picked meanwhile
     // someone else's DARS starts a new plan instead of mixing two people's classes
-    const other=audit.student.name&&A.student.name&&audit.student.name!==A.student.name;
+    const other=sample||audit.student.name&&A.student.name&&audit.student.name!==A.student.name;
     const hadPlan=!other&&Object.values(state.cards).some(c=>!c.locked&&c.term);
-    state=buildFromAudit(A,other?null:state); audit=A; persist(); setWho(); $('#residency').value=prefs().residency||'res'; render();
+    sample=false; state=buildFromAudit(A,other?null:state); audit=A; persist(); setWho(); $('#residency').value=prefs().residency||'res'; render();
     if(hadPlan){ refreshAll(); toast('Imported your DARS. Your placements were kept.','ok'); return; }
     toast('Imported your DARS. Building your starter schedule…','ok');
     await Promise.race([refreshAll(),new Promise(r=>setTimeout(r,15000))]); // don't wait forever on OU's site
     if(turn===importing&&audit===A) buildStarter();
   }catch(e){ if(turn!==importing) return; console.error(e); toast(darsProblem(e),'err'); }
 }
+function showSample(){
+  importing++; sample=true; audit=sampleAudit(); state=buildFromAudit(audit,null);
+  setWho(); $('#residency').value='res'; buildStarter(); refreshAll();
+  toast('This is a made-up student. Drag any class to see how the board reacts.','ok');
+}
+// back to whatever was saved in this browser
+function clearSample(){ importing++; toggleWeek(false); closeSuggest(); boot(); $('#boardwrap').scrollLeft=0; $('#sampleOn')?.focus(); }
+$('#trayList').addEventListener('click',e=>{ if(e.target.id==='sampleOn'){ showSample(); $('#sampleOff').focus(); } });
+$('#sampleOff').addEventListener('click',clearSample);
 function setWho(){ const s=audit?.student||{}; const n=(s.name||'').split(',').map(x=>x.trim()).reverse().join(' ').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()); $('#who').textContent=[n,s.program].filter(Boolean).join(' · '); }
 if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js';
 $('#file').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importPdf(f); }); // so the same file can be picked again
@@ -1499,7 +1546,7 @@ async function importPlanFile(f){
     const d=JSON.parse(await f.text()), st=d&&d.app==='semester-board'&&cleanState(d.state);
     if(!st) throw new Error('not a plan');
     const A=cleanAudit(d.audit), when=new Date(d.exported);
-    state=buildFromAudit(A,st); audit=A; importing++;
+    sample=false; state=buildFromAudit(A,st); audit=A; importing++;
     persist(); setWho(); $('#residency').value=prefs().residency||'res'; render(); refreshAll();
     toast(isNaN(when)?'Plan restored.':`Plan from ${when.toLocaleDateString()} restored.`,'ok');
   }catch(err){ console.error(err); toast('That file isn\'t a Semester Board plan. Pick a file made with Export plan.','err'); }
@@ -1532,7 +1579,7 @@ twice('#erase','Click again to erase',()=>{
 window.addEventListener('resize',()=>requestAnimationFrame(drawArrows));
 document.fonts?.ready.then(()=>drawArrows()); // web fonts change the card heights
 function boot(){
-  const saved=load(LS); audit=cleanAudit(saved?.audit);
+  sample=false; const saved=load(LS); audit=cleanAudit(saved?.audit);
   try{ state=buildFromAudit(audit,cleanState(saved?.state)); }
   catch(e){ console.error(e); audit=emptyAudit(); state=buildFromAudit(audit,null); }
   setWho(); $('#residency').value=state.prefs?.residency||'res'; render();

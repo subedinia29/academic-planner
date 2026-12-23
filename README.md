@@ -33,6 +33,8 @@ To use it from your own computer instead, download this repository (**Code**, th
 
 There is nothing to install.
 
+**No DARS?** Open the [live board](https://subedinia29.github.io/academic-planner/semester-board.html) and press **Try a sample student** to see it filled in for a made-up student.
+
 ## Privacy
 
 - Your DARS is read in your browser and is never uploaded.
@@ -50,6 +52,7 @@ Both pages are plain HTML, CSS and JavaScript with no framework.
 | `src/app.html` | DARS Decoder |
 | `src/lines.js`, `src/parse.js` | Turn the PDF into requirements and course history |
 | `src/safe.js` | Checks every file and outside answer before it is used |
+| `src/sample.js` | The made-up student behind **Try a sample student** |
 | `src/tuition-rates.js` | Tuition for each entering class |
 | `src/offer.json`, `src/snap.py` | Saved course schedules, and the script that refreshes them |
 | `src/build.py` | Builds the two pages from `src` |
