@@ -199,7 +199,7 @@ body.sug-open .week{right:372px;width:min(520px,calc(100% - 372px))}
     <div class="stats" id="stats"></div>
     <div class="actions">
       <label class="btn primary" for="file">Import DARS PDF<input id="file" type="file" accept="application/pdf,.pdf" hidden></label>
-      <button type="button" id="financeVisibilityToggle">Hide financial info</button>
+      <button type="button" id="financeVisibilityToggle">Show financial info</button>
       <button type="button" id="weekShow">Week view</button>
       <details class="more" id="more">
         <summary class="btn">More</summary>
@@ -1216,6 +1216,7 @@ function boot(){
   catch(e){ console.error(e); audit=emptyAudit(); state=buildFromAudit(audit,null); }
   setWho(); $('#residency').value=state.prefs?.residency||'res'; render();
 }
+document.documentElement.classList.add('hide-money'); // costs stay hidden until the student asks for them
 boot(); refreshAll();
 try{ localStorage.removeItem(LS+'-weekpos'); }catch(e){} // the week view no longer moves
 window.addEventListener('storage',e=>{ if(e.key===LS||e.key===null) boot(); }); // changed in another tab
