@@ -27,13 +27,20 @@ body{font-size:15px;line-height:1.45}
 .main{display:grid;grid-template-columns:280px minmax(0,1fr);gap:12px;min-height:0}
 .tray{background:var(--surface);border:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
 .tray header{padding:12px 14px;border-bottom:1px solid var(--line)}
-.tray .list{overflow:auto;padding:10px;display:flex;flex-direction:column;gap:12px;flex:1}
+.tray .list{overflow:auto;padding:16px 14px 20px;display:flex;flex-direction:column;gap:18px;flex:1}
+.tray .list>*{flex:none}
 .tray.drop-ok{outline:2px dashed var(--accent);outline-offset:-4px}
-.reqgroup{display:flex;flex-direction:column;gap:6px}
+.reqgroup{display:flex;flex-direction:column;gap:8px}
+.need{display:flex;flex-direction:column;gap:4px;padding:12px 14px;background:var(--sunk);font-size:.88rem}
+.need .muted,.settled .muted,.settled .ok{font-size:.82rem}
+.need summary,.settled summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:.85rem;width:fit-content}
+.need .row{display:flex;gap:6px;margin:8px 0}
+.need .row input{flex:1;min-width:0;font-size:.85rem}
+.need .reclink{margin:0;font-size:.8rem;padding:3px 9px}
+.settled{border-top:1px solid var(--line);padding-top:14px;font-size:.88rem}
+.settled .reqgroup{gap:2px;margin-top:14px}
+.settled .ok{color:var(--done)}
 .reqgroup h3{font-family:var(--body);font-size:.76rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
-.slot{border:1px dashed var(--line);padding:8px;display:flex;flex-direction:column;gap:6px;font-size:.85rem}
-.slot .row{display:flex;gap:6px}
-.slot input{flex:1;min-width:0;font-size:.85rem}
 
 .boardwrap{overflow:auto;min-height:0;position:relative}
 .board{position:relative;display:flex;gap:14px;align-items:flex-start;padding:0 2px 4px;min-height:100%;width:max-content}
@@ -63,8 +70,6 @@ body{font-size:15px;line-height:1.45}
 .addcls{display:flex;gap:4px;margin-top:2px}
 .addcls input{flex:1;min-width:0;font-size:.78rem;padding:4px 6px;background:transparent;border-style:dashed}
 .addcls button{font-size:.75rem;padding:3px 8px}
-.slot.covered{border-style:solid;border-color:var(--done);background:var(--done-soft)}
-.slot .ok{color:var(--done);font-weight:600}
 .tag{font-size:.7rem;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--surface);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
 .col .cards{display:flex;flex-direction:column;gap:6px;padding:4px 8px 8px;flex:1}
 .col .rm{font-size:.75rem;padding:1px 6px}
@@ -570,6 +575,7 @@ function slotDone(sl){ return !slotLeft(sl); }
 function alsoCounts(c){ if(c.locked||c.spot) return []; return state.slots.filter(sl=>sl.id!==c.slot&&slotCodes(sl).has(c.code)).map(sl=>brickOf(sl.label)||sl.label); }
 
 /* ---------- rendering ---------- */
+const trayOpen=new Set(); // which parts of the Still to place list the student has opened
 function cardStatus(c){
   if(c.kind==='done'||c.markedDone) return 'done';
   if(c.kind==='ip') return 'ip';
@@ -651,15 +657,19 @@ function render(){
   const tray=$('#trayList');
   const unplaced=cards.filter(c=>!c.term);
   const groups={}; unplaced.forEach(c=>{(groups[c.req||'Added by you']??=[]).push(c)});
+  const slots=state.slots.map((s,i)=>{const cov=slotCover(s), placed=cov.filter(c=>c.term); return {s,i,placed,pending:cov.filter(c=>!c.term),held:cards.filter(c=>c.spot&&c.slot===s.id),done:slotDone(s),skip:isCivic(s)&&!placed.length&&!civicNeeded()};});
+  const open=slots.filter(x=>!x.done), settled=slots.filter(x=>x.done);
   tray.innerHTML=Object.entries(groups).map(([g,list])=>`<div class="reqgroup"><h3>${esc(g)}<button type="button" class="reclink" data-rec="${esc(g)}">Recommend</button></h3>${list.map(cardHtml).join('')}</div>`).join('')+
-    state.slots.map((s,i)=>{const cov=slotCover(s), placed=cov.filter(c=>c.term), pending=cov.filter(c=>!c.term), held=cards.filter(c=>c.spot&&c.slot===s.id), done=slotDone(s);
-      if(isCivic(s)&&!placed.length&&!civicNeeded()) return `<div class="reqgroup"><h3>${esc(s.label)}</h3><div class="slot"><span>Not needed for this plan</span><span class="muted">Only for students graduating in ${CIVIC_FROM} or later. This plan finishes in ${esc(planFinish())}.</span></div></div>`;
-      return `<div class="reqgroup"><h3>${esc(s.label)}${done?'':`<button type="button" class="reclink" data-rec="${esc(s.label)}">Recommend</button>`}</h3><div class="slot ${done?'covered':''}">
-      ${done?`<span class="ok">✓ Covered by ${placed.map(c=>`${esc(c.code)} (${esc(c.term)})`).join(', ')}</span>`:`<span>${esc(humanNeeds(s.needs))}${placed.length?` · ${placed.length} planned: ${placed.map(c=>esc(c.code)).join(', ')}`:''}</span>`}
-      ${!done&&held.length?`<span class="muted">Spot held in ${[...new Set(held.map(c=>c.term))].map(esc).join(', ')}</span>`:''}
-      ${!done&&pending.length?`<span class="muted">Will count once you place ${pending.map(c=>esc(c.code)).join(', ')}</span>`:''}
-      <div class="row"><input id="slot-${i}" list="dl-${i}" placeholder="${s.options.length?'Pick or type, e.g. '+esc(s.options[0]):'Type a course, e.g. CS 4830'}" aria-label="Add course for ${esc(s.label)}"><button type="button" data-addslot="${i}">Add</button></div>
-      <datalist id="dl-${i}">${s.options.slice(0,400).map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div></div>`}).join('')||(hasAudit()?'<p class="muted">Everything is placed.</p>':'<p class="muted">Import your DARS PDF to see the courses you still need. Until then, you can add any class to a semester.</p>');
+    open.map(({s,i,placed,held,pending})=>`<div class="need">
+      <b>${esc(s.label)}</b>
+      <span class="muted">${esc(humanNeeds(s.needs))}${placed.length?`, ${placed.length} planned (${placed.map(c=>esc(c.code)).join(', ')})`:''}${held.length?` · spot held in ${[...new Set(held.map(c=>c.term))].map(esc).join(', ')}`:''}</span>
+      ${pending.length?`<span class="muted">Will count once you place ${pending.map(c=>esc(c.code)).join(', ')}</span>`:''}
+      <details data-tray="${esc(s.id)}" ${trayOpen.has(s.id)?'open':''}><summary>Choose a class</summary>
+        <div class="row"><input id="slot-${i}" list="dl-${i}" placeholder="${s.options.length?'e.g. '+esc(s.options[0]):'e.g. CS 4830'}" aria-label="Add course for ${esc(s.label)}"><button type="button" data-addslot="${i}">Add</button></div>
+        <datalist id="dl-${i}">${s.options.slice(0,400).map(o=>`<option value="${esc(o)}">`).join('')}</datalist>
+        <button type="button" class="reclink" data-rec="${esc(s.label)}">See suggestions</button>
+      </details></div>`).join('')+
+    (settled.length?`<details class="settled" data-tray="settled" ${trayOpen.has('settled')?'open':''}><summary>Taken care of (${settled.length})</summary>${settled.map(({s,placed,skip})=>`<div class="reqgroup"><b>${esc(s.label)}</b>${skip?`<span class="muted">Not needed for this plan. Only for students graduating in ${CIVIC_FROM} or later, and this plan finishes in ${esc(planFinish())}.</span>`:`<span class="ok">✓ ${placed.map(c=>`${esc(c.code)}, ${esc(c.term)}`).join('; ')}</span>`}</div>`).join('')}</details>`:'')||(hasAudit()?'<p class="muted">Everything is placed.</p>':'<p class="muted">Import your DARS PDF to see the courses you still need. Until then, you can add any class to a semester.</p>');
   $('#buildPlan').hidden=!hasAudit()||!(unplaced.length||state.slots.some(s=>slotLeft(s)>cards.filter(c=>c.spot&&c.slot===s.id).length));
   // stats
   const S=audit?.summary||{};
@@ -755,6 +765,7 @@ function wire(){
   document.querySelectorAll('[data-rmcol]').forEach(b=>b.addEventListener('click',()=>{state.cols=state.cols.filter(c=>c!==b.dataset.rmcol);persist();render();}));
   document.querySelectorAll('[data-addslot]').forEach(b=>b.addEventListener('click',()=>addToSlot(+b.dataset.addslot)));
   document.querySelectorAll('[data-sug]').forEach(b=>b.addEventListener('click',()=>openSuggest(b.dataset.sug,null)));
+  document.querySelectorAll('[data-tray]').forEach(d=>d.addEventListener('toggle',()=>d.open?trayOpen.add(d.dataset.tray):trayOpen.delete(d.dataset.tray)));
   document.querySelectorAll('[data-rec]').forEach(b=>b.addEventListener('click',()=>openSuggest(sug.open?sug.term:null,b.dataset.rec)));
   $('#addSem').onclick=()=>{ if(upcomingTerms().length>=24){toast('That\'s as far ahead as the board goes.','err');return;} state.cols.push(nextTerm(state.cols[state.cols.length-1],false));persist();render();};
   $('#addSum').onclick=()=>{
