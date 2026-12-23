@@ -1,0 +1,12 @@
+{
+  "name": "academic-planner",
+  "private": true,
+  "scripts": {
+    "build": "python3 src/build.py",
+    "test": "playwright test",
+    "site": "rm -rf _site && mkdir _site && cp -r src/index.html semester-board.html dars-decoder.html vendor _site/"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

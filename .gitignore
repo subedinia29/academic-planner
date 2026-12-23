@@ -8,3 +8,8 @@ semester-plan-*.json
 .DS_Store
 .claude/
 __pycache__/
+
+node_modules/
+_site/
+test-results/
+playwright-report/

@@ -1,5 +1,7 @@
 # Academic Planner
 
+[![CI/CD](https://github.com/subedinia29/academic-planner/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/subedinia29/academic-planner/actions/workflows/ci-cd.yml)
+
 Turn an Ohio University degree audit (DARS) into a semester-by-semester schedule, then drag and drop to make it your own.
 
 ![Semester Board with a starter schedule for a made-up computer science student](docs/semester-board.png)
@@ -48,11 +50,24 @@ Both pages are plain HTML, CSS and JavaScript with no framework.
 | `src/tuition-rates.js` | Tuition for each entering class |
 | `src/offer.json`, `src/snap.py` | Saved course schedules, and the script that refreshes them |
 | `src/build.py` | Builds the two pages from `src` |
+| `tests/` | Automated browser tests |
 
 Edit the files in `src`, never the two built pages, then run:
 
 ```
 python3 src/build.py
+```
+
+## Tests and publishing
+
+Every change runs automated tests in a real browser on GitHub Actions: reading a DARS, building a schedule, dragging classes, tuition, and damaged or hostile files. They use only a made-up student. When the tests pass on `main` and the repository is public, the pages are published to GitHub Pages.
+
+To run the tests yourself, with Node.js installed:
+
+```
+npm ci
+npx playwright install chromium
+npm test
 ```
 
 ## Good to know
