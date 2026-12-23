@@ -127,9 +127,11 @@ svg#arrows path[data-from]{fill:none;stroke-width:2;transition:opacity .15s}
 .banner{font-size:.85rem;padding:6px 10px;background:var(--prog-soft);color:var(--prog);font-weight:600}
 
 /* week view */
-.week{position:fixed;z-index:40;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(520px,calc(100vw - 32px));height:min(430px,calc(100vh - 32px));min-width:300px;min-height:180px;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);box-shadow:0 12px 36px rgba(0,0,0,.22);resize:both;overflow:hidden}
+.top{position:relative}
+.week{position:absolute;z-index:40;right:0;top:calc(100% + 6px);width:min(520px,100%);max-height:calc(100vh - 110px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);box-shadow:0 12px 36px rgba(0,0,0,.22);overflow:hidden}
+#weekShow[aria-pressed=true]{background:var(--accent);color:#fff}
 .week.min{display:none}
-.weekbar{padding:8px 10px 8px 12px;cursor:move;touch-action:none;border-bottom:1px solid var(--line);gap:8px!important}
+.weekbar{padding:8px 10px 8px 12px;border-bottom:1px solid var(--line);gap:8px!important}
 .weekbar h2{font-size:.98rem!important}
 .weekbar select{font-size:.8rem;padding:2px 4px}
 .weekbar button{padding:3px 9px;font-size:.82rem}
@@ -151,7 +153,7 @@ svg#arrows path[data-from]{fill:none;stroke-width:2;transition:opacity .15s}
 /* suggestions panel */
 .sug{min-height:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line)}
 .main.with-sug{grid-template-columns:280px minmax(0,1fr) 360px}
-body.sug-open .week:not([style*="left"]){right:calc(392px + env(safe-area-inset-right,0px))}
+body.sug-open .week{right:372px;width:min(520px,calc(100% - 372px))}
 .sug header{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
 .sug header h2{font-size:1rem}
 #sugBody{overflow:auto;padding:10px 12px 14px;display:flex;flex-direction:column;gap:10px}
@@ -177,6 +179,7 @@ body.sug-open .week:not([style*="left"]){right:calc(392px + env(safe-area-inset-
   .page{height:auto}
   .main,.main.with-sug{grid-template-columns:minmax(0,1fr)}
   .sug{max-height:70vh}
+  body.sug-open .week{right:0;width:100%}
   .tray .list{max-height:300px}
   .boardwrap{max-height:none}
 }
@@ -202,9 +205,22 @@ body.sug-open .week:not([style*="left"]){right:calc(392px + env(safe-area-inset-
           <button type="button" id="exportBtn">Export plan</button>
           <label class="btn" for="importPlan">Import plan<input id="importPlan" type="file" accept="application/json,.json" hidden></label>
           <button type="button" id="reset">Reset plan</button>
+          <button type="button" id="erase">Erase my DARS and plan</button>
         </div>
       </details>
     </div>
+  <section class="week min" id="week" aria-label="Week view">
+    <div class="weekhead weekbar">
+      <h2 id="weekTitle">Week view</h2>
+      <label class="unsched semlabel"><select id="weekTerm" aria-label="Semester to show"></select></label>
+      <span class="muted" id="weekMeta"></span>
+      <button type="button" id="weekToggle" aria-label="Close week view">✕</button>
+    </div>
+    <div class="weekbody">
+      <div class="wgridwrap"><div class="wgrid" id="wgrid"></div></div>
+      <div class="unsched" id="weekExtra"></div>
+    </div>
+  </section>
   </div>
   <div class="main">
     <aside class="tray" id="tray">
@@ -227,26 +243,15 @@ body.sug-open .week:not([style*="left"]){right:calc(392px + env(safe-area-inset-
   <div id="sugBody"></div>
 </aside>
   </div>
-  <section class="week min" id="week" aria-label="Week view">
-    <div class="weekhead weekbar">
-      <h2 id="weekTitle">Week view</h2>
-      <label class="unsched semlabel"><select id="weekTerm" aria-label="Semester to show"></select></label>
-      <span class="muted" id="weekMeta"></span>
-      <button type="button" id="weekToggle">Close</button>
-    </div>
-    <div class="weekbody">
-      <div class="wgridwrap"><div class="wgrid" id="wgrid"></div></div>
-      <div class="unsched" id="weekExtra"></div>
-    </div>
-  </section>
 </div>
 </div>
-<div id="toast" class="toast" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="vendor/pdf.min.js"></script>
 <script>
 /*LINES*/
 /*PARSE*/
+/*SAFE*/
 const SNAPSHOT=/*OFFER*/;
 </script>
 <script>
@@ -255,14 +260,14 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const API='https://ais.kube.ohio.edu/api/course-offerings';
 const LS='semester-board-v1';
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
-const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 
 /* ---------- terms ---------- */
-const SEASONS={Spring:1,Summer:2,Fall:3};
+const SEASONS={Winter:0,Spring:1,Summer:2,Fall:3};
 function termKey(season,year){return `${season} ${year}`}
 function parseTerm(k){const [s,y]=k.split(' ');return {season:s,year:+y,order:+y*10+SEASONS[s]}}
 function strm(k){const {season,year}=parseTerm(k);const ay=season==='Fall'?year+1:year;return '2'+String(ay).slice(2)+({Fall:1,Spring:5,Summer:7}[season])}
-function nextTerm(k,withSummer){const {season,year}=parseTerm(k);if(season==='Fall')return termKey('Spring',year+1);if(season==='Spring')return withSummer?termKey('Summer',year):termKey('Fall',year);return termKey('Fall',year)}
+function nextTerm(k,withSummer){const {season,year}=parseTerm(k);if(season==='Fall')return termKey('Spring',year+1);if(season==='Winter')return termKey('Spring',year);if(season==='Spring')return withSummer?termKey('Summer',year):termKey('Fall',year);return termKey('Fall',year)}
 
 /* ---------- state ---------- */
 let audit=null;          // parsed DARS
@@ -273,19 +278,22 @@ let state=null;          // {cols:[termKey], cards:{code:{...}}, slots:{}}
 Object.assign(offer,SNAPSHOT.o||{});
 
 // what the board uses until a DARS is imported
-const emptyAudit=()=>({student:{},summary:{},groups:[],requirements:[],history:[]});
+const emptyAudit=()=>cleanAudit(null);
 const hasAudit=()=>!!audit?.requirements?.length;
 function termToday(){ const d=new Date(), m=d.getMonth(); return termKey(m<4?'Spring':m<7?'Summer':'Fall',d.getFullYear()); }
 
 function buildFromAudit(A,prev){
   const cards={}, cols=new Set(), slots=[];
-  let currentTerm=null;
+  const later=(a,b)=>!a||termOrder(b)>termOrder(a)?b:a;
+  let currentTerm=null, lastTerm=null;
   for(const c of A.history){
     if(c.status==='void'||c.status==='pl') continue;
     const term=c.termKind==='term'?c.termLabel:'Before OU';
-    if(c.status==='ip') currentTerm=term;
+    if(c.termKind==='term'){ lastTerm=later(lastTerm,term); if(c.status==='ip') currentTerm=later(currentTerm,term); }
     cols.add(term);
-    cards[c.code]={code:c.code,title:c.title,credits:c.credits,term,kind:c.status==='ip'?'ip':'done',grade:c.grade,locked:true};
+    // a failed or dropped class stays in its semester, but doesn't count as taken
+    const failed=c.status==='done'&&NOT_PASSED.test(c.grade), code=failed?`${c.code} (${c.grade}, ${term})`:c.code;
+    cards[code]={code,label:c.code,title:c.title,credits:c.credits,term,kind:failed?'failed':c.status==='ip'?'ip':'done',grade:c.grade,locked:true};
   }
   // needed courses
   for(const r of A.requirements){
@@ -294,21 +302,26 @@ function buildFromAudit(A,prev){
       const n=+((s.needs.match(/(\d+)\s*(COURSES?|CRSE)/)||[])[1]||0);
       const opts=[...new Set(s.options.flatMap(o=>o.split(/\s+OR\s+/)).map(o=>o.trim()).filter(o=>/^[A-Z]{1,4}\d? \d{4}[A-Z]?$/.test(o)))];
       const label=/^Complete at least [\d.]+ hours/i.test(s.title)?r.title+' elective':/^Complete/.test(s.title)?r.title+(r.subs.length>1?` (part ${s.num})`:''):s.title;
-      if(n&&opts.length&&opts.length<=n){
+      if(n&&opts.length&&opts.length<=n&&!s.options.some(o=>/\*/.test(o))){
         for(const o of opts) if(!cards[o]) cards[o]={code:o,title:offer[o]?.t||'',credits:offer[o]?.cr||3,term:null,kind:'planned',req:label};
       } else {
-        slots.push({id:r.title+'#'+s.num,label,needs:s.needs,options:opts});
+        let id=r.title+'#'+s.num; while(slots.some(x=>x.id===id)) id+='+';
+        slots.push({id,label,needs:s.needs,options:opts});
       }
     }
+    // some requirements ask for a class without listing parts
+    if(!r.subs.length&&/^(needed|partial)$/.test(r.status)&&/\d+\s*(COURSES?|CRSE)/.test(r.needs)&&!/GPA|Residency|Graduation Requirement/i.test(r.title)) slots.push({id:r.title+'#0',label:r.title,needs:r.needs,options:[]});
   }
-  if(!currentTerm){const t=[...cols].filter(c=>c!=='Before OU').sort((a,b)=>parseTerm(a).order-parseTerm(b).order).pop();currentTerm=t||termToday();}
+  if(!currentTerm) currentTerm=later(lastTerm,termToday()); // nothing in progress: plan from today, not from the last class taken
   const ordered=[...cols].sort((a,b)=>a==='Before OU'?-1:b==='Before OU'?1:parseTerm(a).order-parseTerm(b).order);
   let t=currentTerm; const future=[];
-  for(let i=0;i<4;i++){t=nextTerm(t,false);future.push(t);}
+  const samePlan=prev&&prev.current===currentTerm&&prev.cols.some(c=>c!=='Before OU'&&termOrder(c)>termOrder(currentTerm)); // keep semesters the student removed out of the way
+  for(let i=0;i<4&&!samePlan;i++){t=nextTerm(t,false);future.push(t);}
   const st={cols:[...ordered,...future],current:currentTerm,cards,slots,sections:{}};
   if(prev){ // keep user placements
     for(const [code,c] of Object.entries(prev.cards)){
       if(c.locked) continue;
+      if(A.requirements.length&&c.term&&!c.spot&&!c.markedDone&&termOrder(c.term)<=termOrder(currentTerm)) c.term=null; // that semester is over and the DARS doesn't show it, so it needs a new place
       if(st.cards[code]&&!st.cards[code].locked){st.cards[code].term=c.term;st.cards[code].markedDone=c.markedDone;}
       else if(!st.cards[code]&&c.userAdded) st.cards[code]=c;
     }
@@ -320,12 +333,17 @@ function buildFromAudit(A,prev){
   }
   return st;
 }
-function persist(){save(LS,{state,audit,sample:isSample})}
+let saveWarned=false;
+function persist(){
+  if(save(LS,{state,audit})||saveWarned) return;
+  saveWarned=true; setTimeout(()=>toast('This browser won\'t let the page save. Use More, then Export plan, before you close it.','err'));
+}
+function degreeTotal(){ return +((audit.requirements.find(r=>/Graduation Requirement/i.test(r.title))?.description||'').match(/Complete (\d{2,3}) semester hours/i)||[])[1]||0; }
 
 /* ---------- prereq parsing ---------- */
-const reqCache={};
+const reqCache=new Map();
 function parseReq(text){
-  if(text in reqCache) return reqCache[text];
+  if(reqCache.has(text)) return reqCache.get(text);
   let t=(text||'').split(/WARNING/i)[0];
   const toks=[]; let lastSubj=null; const re=/\(|\)|\band\b|\bor\b|([A-Z]{2,4})\s+(\d{3}[0-9A-Z]?)\b|\b(\d{3}[0-9A-Z]?)\b|concurrent|[^()\s]+/gi; let m;
   while(m=re.exec(t)){
@@ -361,7 +379,7 @@ function parseReq(text){
     if(n.and) n.and=n.and.map(fix);
     return n; }
   e=fix(e);
-  return reqCache[text]=e;
+  reqCache.set(text,e); return e;
 }
 function courseAtoms(e,out=[]){ if(!e) return out; if(e.course) out.push(e); (e.or||e.and||[]).forEach(x=>courseAtoms(x,out)); return out; }
 function termOrder(term){ return term==='Before OU'?0:parseTerm(term).order }
@@ -390,9 +408,9 @@ function explainBad(e,term){
 }
 
 /* ---------- offerings ---------- */
-function sectionsFor(code,term){ const o=offer[code]; return o&&o.s[strm(term)]||[]; }
+function sectionsFor(code,term){ if(!term) return []; const o=offer[code]; return o&&o.s[strm(term)]||[]; }
 const brickOf=label=>((label||'').match(/\(([A-Z]{2,5})\)/)||[])[1];
-function scheduleKnown(code,term){ const s=strm(term); if(!posted.has(s)) return false; if(fetched.has(s+':'+code.split(' ')[0])) return true;
+function scheduleKnown(code,term){ if(!term) return false; const s=strm(term); if(!posted.has(s)) return false; if(fetched.has(s+':'+code.split(' ')[0])) return true;
   return (state?.slots||[]).some(sl=>{const b=brickOf(sl.label); return b&&fetched.has(s+':@'+b)&&sl.options.some(o=>o.split(' OR ').includes(code));}); }
 function pattern(code){
   const o=offer[code]; if(!o) return '';
@@ -405,7 +423,7 @@ function pattern(code){
 const toMin=t=>{if(!t||t==='None')return null;const [h,m]=t.split(':').map(Number);return h*60+m};
 const fmt=t=>{const m=toMin(t);if(m==null)return '';let h=Math.floor(m/60),mm=m%60;const ap=h>=12?'p':'a';h=h%12||12;return `${h}:${String(mm).padStart(2,'0')}${ap}`};
 const dayset=d=>new Set((d||'').match(/Tu|Th|Sa|Su|M|W|F/g)||[]);
-function meetOverlap(a,b){ const A=dayset(a[0]),B=dayset(b[0]); if(![...A].some(d=>B.has(d))) return false; const s1=toMin(a[1]),e1=toMin(a[2]),s2=toMin(b[1]),e2=toMin(b[2]); if(s1==null||s2==null) return false; return s1<e2&&s2<e1; }
+function meetOverlap(a,b){ const A=dayset(a[0]),B=dayset(b[0]); if(![...A].some(d=>B.has(d))) return false; const s1=toMin(a[1]),e1=toMin(a[2]),s2=toMin(b[1]),e2=toMin(b[2]); if([s1,e1,s2,e2].some(t=>t==null)) return false; return s1<e2&&s2<e1; }
 function chosenMeetings(code,term){
   const secs=sectionsFor(code,term); const pick=state.sections[code+'@'+term]||{}; const out=[];
   for(const comp of new Set(secs.map(s=>s[0]))){ const s=secs.find(x=>x[0]===comp&&x[1]===pick[comp]); if(s) s[2].forEach(m=>out.push({m,code,comp})); }
@@ -415,18 +433,31 @@ function chosenMeetings(code,term){
 function autoPick(code,term,prefer,filt){
   const secs=sectionsFor(code,term);
   const others=Object.values(state.cards).filter(c=>c.term===term&&c.code!==code).flatMap(c=>chosenMeetings(c.code,term));
-  const comps=[...new Set(secs.map(s=>s[0]))];
-  const pick={}; let conflict=null;
+  const comps=[...new Set(secs.map(s=>s[0]))], free=[];
   for(const comp of comps){
     let opts=secs.filter(s=>s[0]===comp);
     if(filt) opts=opts.filter(s=>secOk(s,filt));
-    if(!opts.length){ conflict='no section matches your time filters'; break; }
-    const ordered=prefer&&prefer[comp]?[...opts.filter(s=>s[1]===prefer[comp]),...opts.filter(s=>s[1]!==prefer[comp])]:opts;
-    const okS=ordered.find(s=>!s[2].some(m=>others.some(o=>meetOverlap(m,o.m))) && !Object.entries(pick).some(([c2,sec])=>{const s2=secs.find(x=>x[0]===c2&&x[1]===sec);return s2&&s2[2].some(m2=>s[2].some(m=>meetOverlap(m,m2)))}));
-    if(okS) pick[comp]=okS[1];
-    else { const s=opts[0]; const hit=others.find(o=>s[2].some(m=>meetOverlap(m,o.m))); conflict=`${comp.toLowerCase()} times clash with ${hit?hit.code:'another class'}${hit?` (${hit.m[0]} ${fmt(hit.m[1])}–${fmt(hit.m[2])})`:''}`; break; }
+    if(!opts.length) return {conflict:'no section matches your time filters'};
+    const want=prefer&&prefer[comp], fits=opts.filter(s=>!s[2].some(m=>others.some(o=>meetOverlap(m,o.m)))).sort((a,b)=>(b[1]===want)-(a[1]===want));
+    if(!fits.length){ const s=opts[0], hit=others.find(o=>s[2].some(m=>meetOverlap(m,o.m))); return {conflict:`${comp.toLowerCase()} times clash with ${hit.code} (${hit.m[0]} ${fmt(hit.m[1])}–${fmt(hit.m[2])})`}; }
+    free.push(fits);
   }
-  return conflict?{conflict}:{pick};
+  // try every lecture, lab and recitation together, since the first lecture may only clash with its lab
+  let tries=0;
+  const fit=(i,chosen)=>{ if(i===free.length) return chosen;
+    for(const s of free[i]){ if(++tries>20000) return null; if(chosen.some(c=>c[2].some(m=>s[2].some(n=>meetOverlap(m,n))))) continue; const r=fit(i+1,[...chosen,s]); if(r) return r; }
+    return null; };
+  const got=fit(0,[]);
+  return got?{pick:Object.fromEntries(got.map(s=>[s[0],s[1]]))}:{conflict:`${comps.join(' and ').toLowerCase()} times clash with each other`};
+}
+// After the schedules update, a chosen section may be gone. Pick another that fits, if there is one.
+function repairSections(){
+  for(const c of Object.values(state.cards)){
+    if(!c.term||c.locked||c.spot||!scheduleKnown(c.code,c.term)) continue;
+    const key=c.code+'@'+c.term, secs=sectionsFor(c.code,c.term), pick=state.sections[key]||{};
+    if([...new Set(secs.map(s=>s[0]))].every(comp=>secs.some(s=>s[0]===comp&&s[1]===pick[comp]))) continue;
+    const r=autoPick(c.code,c.term,pick); if(r.pick) state.sections[key]=r.pick; else delete state.sections[key];
+  }
 }
 
 function secOk(s,f){ return s[2].every(m=>{ const st=toMin(m[1]); if(st==null) return true; if(f.after&&st<f.after) return false; if(f.freeFri&&dayset(m[0]).has('F')) return false; return true; }); }
@@ -434,6 +465,7 @@ function secOk(s,f){ return s[2].every(m=>{ const st=toMin(m[1]); if(st==null) r
 /* ---------- validation on drop ---------- */
 function checkMove(code,term){
   const c=state.cards[code];
+  if(!c||c.locked) return {ok:false,msg:'That class can\'t be moved.'};
   if(term===null) return {ok:true};
   if(term==='Before OU'||termOrder(term)<termOrder(state.current)) return {ok:false,msg:`${term} is already over. Plan ${c.spot?'this spot':code} in an upcoming semester.`};
   if(term===state.current) return {ok:false,msg:`${state.current} registration is closed in this plan. Use an upcoming semester.`};
@@ -528,15 +560,17 @@ function cardHtml(c){
     if(scheduleKnown(c.code,c.term)){
       const secs=sectionsFor(c.code,c.term); const pick=state.sections[c.code+'@'+c.term]||{};
       const comps=[...new Set(secs.map(s=>s[0]))];
+      if(!secs.length) badges.push(`<span class="b warn">Not offered in ${esc(c.term)}</span>`);
+      else if(comps.some(comp=>!secs.some(s=>s[0]===comp&&s[1]===pick[comp]))) badges.push('<span class="b warn">Times clash, pick a section</span>');
       secHtml=`<div class="sec">${comps.map(comp=>{const opts=secs.filter(s=>s[0]===comp);
-        return `<select data-sec="${esc(c.code)}" data-comp="${esc(comp)}" aria-label="${esc(comp)} section">${opts.map(s=>`<option value="${esc(s[1])}" ${pick[comp]===s[1]?'selected':''}>${esc(comp.slice(0,3))} ${esc(s[1])}: ${s[2].map(m=>m[1]&&m[1]!=='None'?`${m[0]} ${fmt(m[1])}–${fmt(m[2])}`:'TBA').join(', ')}</option>`).join('')}</select>`}).join('')}
+        return `<select data-sec="${esc(c.code)}" data-comp="${esc(comp)}" aria-label="${esc(comp)} section">${opts.some(s=>s[1]===pick[comp])?'':'<option value="">Pick a section</option>'}${opts.map(s=>`<option value="${esc(s[1])}" ${pick[comp]===s[1]?'selected':''}>${esc(comp.slice(0,3))} ${esc(s[1])}: ${s[2].map(m=>m[1]&&m[1]!=='None'?`${m[0]} ${fmt(m[1])}–${fmt(m[2])}`:'TBA').join(', ')}</option>`).join('')}</select>`}).join('')}
         ${comps.map(comp=>{const s=secs.find(x=>x[0]===comp&&x[1]===pick[comp]);return s?`<span class="where">${esc(s[2].map(m=>m[3]).filter(x=>x&&x!=='None').join(', '))}${s[3]?` · ${esc(s[3])}`:''} · ${s[5]}/${s[6]} seats</span>`:''}).join('')}</div>`;
     } else badges.push(`<span class="b info">Not posted${pattern(c.code)?` · usually ${esc(pattern(c.code))}`:''}</span>`);
   } else if(!c.term && pattern(c.code)) badges.push(`<span class="b info">${esc(pattern(c.code))}</span>`);
   const also=alsoCounts(c); if(also.length) badges.push(`<span class="b ok" title="Also counts toward these requirements">Also counts: ${esc(also.join(', '))}</span>`);
   const title=(c.title||offer[c.code]?.t||'').toLowerCase();
   return `<div class="card ${st} ${c.locked?'locked':''} ${badges.some(b=>b.includes('warn'))?'bad':''}" data-code="${esc(c.code)}" ${c.locked?'':'draggable="true"'} tabindex="0">
-    <div class="l1"><span class="code">${esc(c.code)}</span><span class="muted" style="font-size:.75rem">${c.grade&&c.kind==='done'?`<span class="grade">${esc(c.grade==='TTC'?'AP/TR':c.grade)}</span> · `:''}${c.credits??''} cr</span></div>
+    <div class="l1"><span class="code">${esc(c.label||c.code)}</span><span class="muted" style="font-size:.75rem">${c.kind==='failed'?`<span class="grade">${esc(c.grade)}</span>, not passed · `:''}${c.grade&&c.kind==='done'?`<span class="grade">${esc(c.grade==='TTC'?'AP/TR':c.grade)}</span> · `:''}${c.credits??''} cr</span></div>
     <span class="ttl" style="text-transform:capitalize" title="${esc(title)}">${esc(title)}</span>
     ${c.req&&!c.term?`<span class="muted" style="font-size:.72rem">${esc(c.req)}</span>`:''}
     ${secHtml}
@@ -570,7 +604,7 @@ function render(){
     col.className=`col ${past?'past':''} ${isCur?'current':''}`;
     col.dataset.term=term;
     if(!past) col.title=isCur?'In progress':known?'Schedule posted':'No schedule posted yet';
-    const removable=!past&&!isCur&&!inCol.length;
+    const removable=!past&&!isCur&&!inCol.length&&upcomingTerms().length>1;
     col.innerHTML=`<header><div class="t"><b>${esc(term)}</b><span class="cr ${cr>18?'heavy':''}" ${cr>18?'title="Heavy load"':''}>${cr} cr${cr>18?'<span class="sr"> heavy load</span>':''}</span>${!past&&!isCur?`<button type="button" class="sugbtn" data-sug="${esc(term)}">Suggest</button>`:''}${removable?`<button type="button" class="rm" data-rmcol="${esc(term)}" aria-label="Remove ${esc(term)}">✕</button>`:''}</div>
       ${!past?(()=>{const k=termCost(term); return `<div class="fees" data-financial-content title="${isResident()?'Ohio resident':'Non-resident'} rate, OHIO Guarantee 2025-26${termOrder(term)>termOrder(TUITION.lastTerm)?'. The guarantee has ended by then, so the rate may change.':''}">
         <div class="frow"><span>Tuition <b>${money(k.tuition)}</b></span><span title="Experiential fee">Fee <b>${money(k.cel)}</b></span></div>
@@ -602,7 +636,7 @@ function render(){
   const S=audit?.summary||{};
   const planned=cards.filter(c=>c.term&&!c.locked).reduce((a,c)=>a+(+c.credits||0),0);
   const lastPlanned=state.cols.filter(t=>cards.some(c=>c.term===t)).pop();
-  $('#stats').innerHTML=`<span><b>${S.earned??'—'}</b> earned</span><span><b>${S.inProgress??0}</b> in progress</span><span><b>${planned}</b> planned</span><span>Total <b>${(S.earned||0)+(S.inProgress||0)+planned}</b> / 120</span><span>Finish <b>${esc(lastPlanned||'—')}</b></span>${(()=>{const t=planCost();return `<span data-financial-content title="From ${esc(state.current)} through your last planned semester: tuition ${money(t.tuition)} + fee ${money(t.cel)}${t.sch?` − scholarships ${money(t.sch)}`:''}">Cost <b>${money(t.total)}</b></span>`})()}`;
+  $('#stats').innerHTML=`<span><b>${S.earned??'—'}</b> earned</span><span><b>${S.inProgress??0}</b> in progress</span><span><b>${planned}</b> planned</span><span>Total <b>${(S.earned||0)+(S.inProgress||0)+planned}</b> / ${degreeTotal()||120}</span><span>Finish <b>${esc(lastPlanned||'—')}</b></span>${(()=>{const t=planCost();return `<span data-financial-content title="From ${esc(state.current)} through your last planned semester: tuition ${money(t.tuition)} + fee ${money(t.cel)}${t.sch?` − scholarships ${money(t.sch)}`:''}">Cost <b>${money(t.total)}</b></span>`})()}`;
   wire();
   requestAnimationFrame(drawArrows);
   renderWeek();
@@ -669,18 +703,20 @@ function wire(){
     if(t.dataset.wired) return; t.dataset.wired=1; // the tray isn't redrawn, so only once
     t.addEventListener('dragover',e=>{ if(!dragCode) return; e.preventDefault(); const term=t.dataset.term??null; const r=checkMove(dragCode,term); t.classList.toggle('drop-ok',r.ok); t.classList.toggle('drop-bad',!r.ok); });
     t.addEventListener('dragleave',e=>{ if(!t.contains(e.relatedTarget)) t.classList.remove('drop-ok','drop-bad'); });
-    t.addEventListener('drop',e=>{ e.preventDefault(); t.classList.remove('drop-ok','drop-bad'); const code=e.dataTransfer.getData('text/plain'); if(code) moveCard(code,t.dataset.term??null); });
+    t.addEventListener('drop',e=>{ if(!dragCode) return; e.preventDefault(); t.classList.remove('drop-ok','drop-bad'); moveCard(dragCode,t.dataset.term??null); });
   });
   document.querySelectorAll('select[data-sec]').forEach(s=>s.addEventListener('change',()=>{
     const code=s.dataset.sec, comp=s.dataset.comp, c=state.cards[code]; const key=code+'@'+c.term;
-    const cur={...(state.sections[key]||{})}; const old=cur[comp]; cur[comp]=s.value;
+    const cur={...(state.sections[key]||{})}; const old=cur[comp]||''; if(!s.value) return; cur[comp]=s.value;
     const secs=sectionsFor(code,c.term); const mine=Object.entries(cur).flatMap(([cp,sec])=>(secs.find(x=>x[0]===cp&&x[1]===sec)||[0,0,[]])[2]);
     const others=Object.values(state.cards).filter(o=>o.term===c.term&&o.code!==code).flatMap(o=>chosenMeetings(o.code,c.term));
     const hit=others.find(o=>mine.some(m=>meetOverlap(m,o.m)));
+    const own=mine.some((a,i)=>mine.slice(i+1).some(b=>meetOverlap(a,b)));
+    if(own){ s.value=old; toast(`Those ${code} sections meet at the same time.`,'err'); return; }
     if(hit){ s.value=old; toast(`That section of ${code} overlaps ${hit.code} (${hit.m[0]} ${fmt(hit.m[1])}–${fmt(hit.m[2])}).`,'err'); return; }
     state.sections[key]=cur; persist(); render();
   }));
-  document.querySelectorAll('[data-sch]').forEach(inp=>inp.addEventListener('change',()=>{const v=Math.max(0,parseFloat(inp.value)||0); (state.scholarships??={})[inp.dataset.sch]=v; persist(); const id=inp.id; render(); const n=document.getElementById(id); n&&n.focus();}));
+  document.querySelectorAll('[data-sch]').forEach(inp=>inp.addEventListener('change',()=>{const v=safeNum(inp.value,1e6); (state.scholarships??={})[inp.dataset.sch]=v; persist(); const id=inp.id; render(); const n=document.getElementById(id); n&&n.focus();}));
   document.querySelectorAll('form[data-addto]').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault(); addAnyClass(f.dataset.addto,f.code.value);}));
   document.querySelectorAll('form[data-fill]').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault(); fillSpot(f.dataset.fill,f.code.value);}));
   document.querySelectorAll('[data-done]').forEach(b=>b.addEventListener('change',()=>{state.cards[b.dataset.done].markedDone=b.checked;persist();render();}));
@@ -689,7 +725,7 @@ function wire(){
   document.querySelectorAll('[data-addslot]').forEach(b=>b.addEventListener('click',()=>addToSlot(+b.dataset.addslot)));
   document.querySelectorAll('[data-sug]').forEach(b=>b.addEventListener('click',()=>openSuggest(b.dataset.sug,null)));
   document.querySelectorAll('[data-rec]').forEach(b=>b.addEventListener('click',()=>openSuggest(sug.open?sug.term:null,b.dataset.rec)));
-  $('#addSem').onclick=()=>{state.cols.push(nextTerm(state.cols[state.cols.length-1],false));persist();render();};
+  $('#addSem').onclick=()=>{ if(upcomingTerms().length>=24){toast('That\'s as far ahead as the board goes.','err');return;} state.cols.push(nextTerm(state.cols[state.cols.length-1],false));persist();render();};
   $('#addSum').onclick=()=>{
     const fut=state.cols.filter(t=>t!=='Before OU'&&termOrder(t)>=termOrder(state.current));
     const sp=fut.map(parseTerm).filter(t=>t.season==='Spring').map(t=>termKey('Summer',t.year)).find(k=>!state.cols.includes(k));
@@ -697,8 +733,9 @@ function wire(){
     state.cols.push(sp); state.cols.sort((a,b)=>termOrder(a)-termOrder(b)); persist(); render();
   };
 }
+const typedCode=raw=>(raw||'').toUpperCase().replace(/[\s-]+/g,' ').trim().replace(/^([A-Z]+)(\d)/,'$1 $2').replace(/^(\S+ \d{4}) ([A-Z])$/,'$1$2');
 async function addAnyClass(term,raw){
-  const v=(raw||'').toUpperCase().replace(/\s+/g,' ').trim().replace(/^([A-Z]+)(\d)/,'$1 $2');
+  const v=typedCode(raw);
   if(!/^[A-Z]{1,4}\d? \d{4}[A-Z]?$/.test(v)){ toast('Enter a course like MUS 1000.','err'); return; }
   const existing=state.cards[v];
   if(existing&&existing.locked){ toast(`${v} is already ${existing.kind==='ip'?'in progress':'completed'} (${existing.term}).`,'err'); return; }
@@ -712,32 +749,39 @@ async function addAnyClass(term,raw){
 }
 async function addToSlot(i){
   const s=state.slots[i]; const inp=$('#slot-'+i);
-  let v=(inp.value||'').toUpperCase().replace(/\s+/g,' ').trim().replace(/^([A-Z]+)(\d)/,'$1 $2');
+  let v=typedCode(inp.value);
   if(!/^[A-Z]{1,4}\d? \d{4}[A-Z]?$/.test(v)){ toast('Enter a course like CS 4830.','err'); return; }
   if(state.cards[v]){ toast(`${v} is already on your board.`,'err'); return; }
   state.cards[v]={code:v,title:offer[v]?.t||'',credits:offer[v]?.cr||3,term:null,kind:'planned',req:s.label,slot:s.id,userAdded:true};
   persist(); render();
   await fetchSubjects([v.split(' ')[0]]);
-  if(offer[v]){ state.cards[v].title=offer[v].t; state.cards[v].credits=offer[v].cr||3; persist(); render(); }
+  if(offer[v]&&state.cards[v]){ state.cards[v].title=offer[v].t; state.cards[v].credits=offer[v].cr||3; persist(); render(); }
 }
 
 /* ---------- live schedules ---------- */
 const BODY=(term,subj)=>({terms:[term],campuses:['ATHN'],program:'',subjects:[subj],catalogNumber:'',name:'',topic:'',level:'UGRD',status:['OPEN','WAITLIST','FULL','MAJORS','PERMISSION'],generalEducationTier1:[],generalEducationTier2:[],generalEducationTier3:[],themes:[],bricks:[],isSync:true,isAsync:true,instructors:[],description:'',offeredInPerson:true,offeredOnline:true,startTime:'',endTime:'',days:[],eligibleGrades:'',building:[],timeOfDay:[]});
 let termList=null;
+// Only the subject and semester go to OU's site, never anything about the student.
+async function askOU(path,body){
+  const r=await fetch(API+path,{...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}),credentials:'omit',signal:AbortSignal.timeout(20000)});
+  if(!r.ok) throw new Error('OU answered '+r.status);
+  return r.json();
+}
 async function getTerms(){
   if(termList) return termList;
-  const r=await fetch(API+'/data/terms'); const t=await r.json();
+  const t=(await askOU('/data/terms')).filter(x=>/^2\d{3}$/.test(x.strm)&&typeof x.code==='string');
+  if(!t.length) throw new Error('no semesters');
   termList=t; t.forEach(x=>posted.add(x.strm)); return t;
 }
 async function queryAll(body){
-  const out=[]; for(let p=1;p<40;p++){ const r=await fetch(`${API}/search/query?selectedTab=ATHN&page=${p}&pageSize=50`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); const d=await r.json(); const rows=d.results||[]; out.push(...rows); if(rows.length<50) break; } return out;
+  const out=[]; for(let p=1;p<40;p++){ const rows=(await askOU(`/search/query?selectedTab=ATHN&page=${p}&pageSize=50`,body)).results; if(!Array.isArray(rows)) throw new Error('unexpected answer'); out.push(...rows); if(rows.length<50) break; } return out;
 }
 function ingest(st,rows,clearSubj){
   if(clearSubj) for(const [c,e] of Object.entries(offer)) if(c.startsWith(clearSubj+' ')) delete e.s[st];
   const seen=new Set();
-  for(const r of rows){ const c=`${r.subject} ${r.catalogNumber}`; const e=offer[c]??={t:r.title,r:'',cr:r.minCreditHours,s:{}}; if(r.requisite) e.r=r.requisite; e.cr=Math.max(e.cr||0,r.minCreditHours||0);
+  for(const r of rows){ const c=`${r.subject} ${r.catalogNumber}`; if(!COURSE_CODE.test(c)) continue; const e=offer[c]??={t:safeText(r.title),r:'',cr:0,s:{}}; if(r.requisite) e.r=safeText(r.requisite,2000); e.cr=Math.max(e.cr||0,safeNum(r.minCreditHours,30));
     if(!clearSubj&&!seen.has(c)){ delete e.s[st]; } seen.add(c);
-    const L=e.s[st]??=[]; if(!L.some(x=>x[0]===r.component&&x[1]===r.section)) L.push([r.component,r.section,(r.meetings||[]).map(m=>[(m.days||[]).join(''),m.startTime,m.endTime,m.roomAndBuilding]),(r.primaryInstructor||{}).displayName||'Staff',r.status,r.enrolled,r.maxEnrolled]); }
+    const L=e.s[st]??=[], sec=cleanSection(r); if(!L.some(x=>x[0]===sec[0]&&x[1]===sec[1])) L.push(sec); }
 }
 async function fetchSubjects(subjects,force,bricks=[]){
   try{
@@ -747,21 +791,23 @@ async function fetchSubjects(subjects,force,bricks=[]){
     const jobs=[];
     for(const tk of want){ const st=tk.split('::')[0];
       for(const subj of subjects){ const key=st+':'+subj; if(fetched.has(key)&&!force) continue;
-        jobs.push(queryAll(BODY(tk,subj)).then(rows=>{ingest(st,rows,subj);fetched.add(key);})); }
+        jobs.push(()=>queryAll(BODY(tk,subj)).then(rows=>{ingest(st,rows,subj);fetched.add(key);})); }
       if(+st>cur) for(const b of bricks){ const key=st+':@'+b; if(fetched.has(key)&&!force) continue;
-        jobs.push(queryAll({...BODY(tk,''),subjects:[],bricks:[b]}).then(rows=>{ingest(st,rows,null);fetched.add(key);})); }
+        jobs.push(()=>queryAll({...BODY(tk,''),subjects:[],bricks:[b]}).then(rows=>{ingest(st,rows,null);fetched.add(key);})); }
     }
-    await Promise.all(jobs);
-    return true;
+    // a few at a time; one failed request doesn't throw away the rest
+    let failed=0; const next=async()=>{ for(let job;job=jobs.shift();) await job().catch(e=>{ failed++; console.warn(e); }); };
+    await Promise.all(Array.from({length:6},next));
+    return !failed;
   }catch(e){ console.warn('live fetch failed',e); return false; }
 }
 async function refreshAll(force){
   const subs=[...new Set(Object.values(state.cards).filter(c=>!c.locked&&!c.spot).map(c=>c.code.split(' ')[0]))];
   $('#banner').innerHTML='<div class="banner">Checking OU course offerings…</div>';
   const ok=await fetchSubjects(subs,force,[...new Set(state.slots.map(s=>brickOf(s.label)).filter(Boolean))]);
-  $('#banner').innerHTML=ok?'':'<div class="banner">Couldn\'t reach OU\'s course offerings, so this uses a saved copy from Oct 23, 2026.</div>';
+  $('#banner').innerHTML=ok?'':'<div class="banner">Couldn\'t reach OU\'s course offerings, so some times come from a saved copy from Oct 23, 2026.</div>';
   for(const c of Object.values(state.cards)) if(!c.title&&offer[c.code]) {c.title=offer[c.code].t;c.credits=offer[c.code].cr||c.credits;}
-  render();
+  repairSections(); persist(); render();
 }
 
 /* ---------- week view ---------- */
@@ -773,7 +819,7 @@ function renderWeek(){
   if(!weekTerm||!terms.includes(weekTerm)) weekTerm=terms.find(t=>Object.values(state.cards).some(c=>c.term===t))||terms[0];
   $('#weekTerm').innerHTML=terms.map(t=>`<option ${t===weekTerm?'selected':''}>${esc(t)}</option>`).join('');
   const cards=Object.values(state.cards).filter(c=>c.term===weekTerm&&!c.spot).sort((a,b)=>a.code.localeCompare(b.code));
-  const known=cards.length&&scheduleKnown(cards[0].code,weekTerm)||posted.has(strm(weekTerm));
+  const known=cards.length&&scheduleKnown(cards[0].code,weekTerm)||!!weekTerm&&posted.has(strm(weekTerm));
   const blocks=[], extra=[];
   const pv=sug.preview&&sug.term===weekTerm&&sug.preview.pick?sug.preview:null;
   if(pv){ const secs=sectionsFor(pv.code,weekTerm); Object.entries(pv.pick).forEach(([comp,sec])=>{const s=secs.find(x=>x[0]===comp&&x[1]===sec); s&&s[2].forEach(m=>{ if(toMin(m[1])==null) return; dayset(m[0]).forEach(d=>blocks.push({c:{code:pv.code},color:'var(--accent)',d,s:toMin(m[1]),e:toMin(m[2]),room:m[3],comp,ghost:true})); });}); }
@@ -781,6 +827,7 @@ function renderWeek(){
     const color=PALETTE[i%PALETTE.length];
     const ms=scheduleKnown(c.code,weekTerm)?chosenMeetings(c.code,weekTerm):[];
     const timed=ms.filter(x=>toMin(x.m[1])!=null);
+    if(timed.some(x=>/S[au]/.test(x.m[0]))) extra.push({c,color,why:'also meets on a weekend'});
     if(!timed.length) extra.push({c,color,why:scheduleKnown(c.code,weekTerm)?'online or time TBA':'schedule not posted'});
     timed.forEach(x=>dayset(x.m[0]).forEach(d=>blocks.push({c,color,d,s:toMin(x.m[1]),e:toMin(x.m[2]),room:x.m[3],comp:x.comp})));
   });
@@ -804,17 +851,9 @@ function renderWeek(){
   $('#weekExtra').innerHTML=extra.length?`<span class="muted">Not on the calendar:</span>`+extra.map(x=>`<span class="tag" style="border-color:${x.color}">${esc(x.c.code)} · ${esc(x.why)}</span>`).join(''):(!known&&cards.length?'<span class="muted">This semester\'s schedule isn\'t posted yet, so there are no times to show.</span>':'');
 }
 function weekOpen(){ return !$('#week').classList.contains('min'); }
-function placeWeek(pos){
-  const w=$('#week'); if(!pos) return;
-  const W=w.offsetWidth, H=w.offsetHeight;
-  const x=Math.max(8,Math.min(window.innerWidth-Math.min(W,120),pos.x)), y=Math.max(8,Math.min(window.innerHeight-40,pos.y));
-  Object.assign(w.style,{left:x+'px',top:y+'px',right:'auto',bottom:'auto'});
-}
-let weekPos=(()=>{try{return JSON.parse(localStorage.getItem(LS+'-weekpos'))}catch(e){return null}})();
 function toggleWeek(open){
   const w=$('#week'); w.classList.toggle('min',!open);
   $('#weekShow').setAttribute('aria-pressed',open);
-  if(weekPos) placeWeek(weekPos);
   renderWeek();
   try{localStorage.setItem(LS+'-week',open?'open':'min')}catch(e){}
 }
@@ -824,15 +863,6 @@ document.addEventListener('click',e=>{ if(!$('#more').contains(e.target)) $('#mo
 $('#more').addEventListener('keydown',e=>{ if(e.key==='Escape'){ $('#more').open=false; $('#more summary').focus(); } });
 $('#sugClose').addEventListener('click',closeSuggest);
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&sug.open) closeSuggest(); });
-$('.weekbar').addEventListener('pointerdown',e=>{
-  if(e.target.closest('button,select,label')) return;
-  const w=$('#week'), bar=e.currentTarget, r=w.getBoundingClientRect(), dx=e.clientX-r.left, dy=e.clientY-r.top;
-  bar.setPointerCapture(e.pointerId);
-  const mv=ev=>{weekPos={x:ev.clientX-dx,y:ev.clientY-dy};placeWeek(weekPos);};
-  const up=()=>{bar.removeEventListener('pointermove',mv);bar.removeEventListener('pointerup',up);try{localStorage.setItem(LS+'-weekpos',JSON.stringify(weekPos))}catch(e){}};
-  bar.addEventListener('pointermove',mv); bar.addEventListener('pointerup',up);
-});
-window.addEventListener('resize',()=>weekPos&&placeWeek(weekPos));
 $('#weekTerm').addEventListener('change',e=>{weekTerm=e.target.value;renderWeek();});
 
 /* ---------- suggestions ---------- */
@@ -889,7 +919,7 @@ function buildSuggestions(term,reqFilter){
 function pickText(code,term,pick){ if(!pick) return ''; const secs=sectionsFor(code,term);
   return Object.entries(pick).map(([comp,sec])=>{const s=secs.find(x=>x[0]===comp&&x[1]===sec);if(!s)return'';return `${comp==='Lecture'?'':comp.slice(0,3)+' '}${s[2].map(m=>m[1]&&m[1]!=='None'?`${m[0]} ${fmt(m[1])}–${fmt(m[2])}`:'TBA').join(', ')}`}).filter(Boolean).join(' · '); }
 function closeSuggest(){ sug.open=false; $('#sug').hidden=true; $('.main').classList.remove('with-sug'); document.body.classList.remove('sug-open'); previewOff(); requestAnimationFrame(drawArrows); }
-function openSuggest(term,req){ sug.open=true; sug.term=term||planningTerm(); sug.req=req||null; $('#sug').hidden=false; $('.main').classList.add('with-sug'); document.body.classList.add('sug-open'); requestAnimationFrame(drawArrows); renderSuggest(); if(!weekOpen()) toggleWeek(true); weekTerm=sug.term; renderWeek(); }
+function openSuggest(term,req){ sug.open=true; sug.term=term||planningTerm(); sug.req=req||null; $('#sug').hidden=false; $('.main').classList.add('with-sug'); document.body.classList.add('sug-open'); requestAnimationFrame(drawArrows); renderSuggest(); weekTerm=sug.term; renderWeek(); }
 function renderSuggest(){
   if(!sug.open) return;
   const P=prefs(); const terms=upcomingTerms(); if(!terms.includes(sug.term)) sug.term=planningTerm();
@@ -972,10 +1002,11 @@ function spotHtml(c){
   </div>`;
 }
 async function fillSpot(id,raw){
-  const spot=state.cards[id], v=(raw||'').toUpperCase().replace(/\s+/g,' ').trim().replace(/^([A-Z]+)(\d)/,'$1 $2');
+  const spot=state.cards[id], v=typedCode(raw);
   if(!/^[A-Z]{1,4}\d? \d{4}[A-Z]?$/.test(v)){ toast('Enter a course like CS 4830.','err'); return; }
   const had=state.cards[v];
   if(had&&(had.locked||had.term)){ toast(`${v} is already on your board (${had.term}).`,'err'); return; }
+  if(!spot) return;
   const term=spot.term, sl=state.slots.find(s=>s.id===spot.slot);
   if(!had){
     if(!fetched.has(strm(term)+':'+v.split(' ')[0])) await fetchSubjects([v.split(' ')[0]]);
@@ -1034,7 +1065,7 @@ function buildStarter(withCivic=false){
   const spotsOf=sl=>Object.values(state.cards).filter(c=>c.spot&&c.slot===sl.id);
   // classes already waiting in the tray will cover some requirements, so don't hold a spot for those
   const owed=sl=>slotLeft(sl)-spotsOf(sl).length-slotCover(sl).filter(c=>!c.term).length;
-  const total=+(((audit?.requirements||[]).find(r=>/Graduation Requirement/i.test(r.title))?.description||'').match(/Complete (\d+) semester hours/i)||[])[1]||0;
+  const total=degreeTotal();
   // intro-level requirements get their spots before upper-level ones
   const slots=[...state.slots].sort((a,b)=>slotLevel(a)-slotLevel(b));
   const spotsBefore=Object.values(state.cards).filter(c=>c.spot).length;
@@ -1080,60 +1111,82 @@ let tt;
 function toast(msg,kind){ const t=$('#toast'); t.textContent=msg; t.className='toast '+kind; t.hidden=false; clearTimeout(tt); tt=setTimeout(()=>t.hidden=true,4200); }
 
 /* ---------- boot ---------- */
+let importing=0;
 async function importPdf(f){
+  const turn=++importing;
   try{
-    const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
-    const A=parseDars(await darsLines(doc));
-    if(!A.requirements.length) throw new Error('not dars');
-    const hadPlan=Object.values(state.cards).some(c=>!c.locked&&c.term);
-    audit=A; state=buildFromAudit(A,state); persist(); setWho(); render();
+    const A=cleanAudit(await openDars(f));
+    if(turn!==importing) return; // a newer file was picked meanwhile
+    // someone else's DARS starts a new plan instead of mixing two people's classes
+    const other=audit.student.name&&A.student.name&&audit.student.name!==A.student.name;
+    const hadPlan=!other&&Object.values(state.cards).some(c=>!c.locked&&c.term);
+    state=buildFromAudit(A,other?null:state); audit=A; persist(); setWho(); $('#residency').value=prefs().residency||'res'; render();
     if(hadPlan){ refreshAll(); toast('Imported your DARS. Your placements were kept.','ok'); return; }
     toast('Imported your DARS. Building your starter schedule…','ok');
     await Promise.race([refreshAll(),new Promise(r=>setTimeout(r,15000))]); // don't wait forever on OU's site
-    buildStarter();
-  }catch(e){ console.error(e); toast('Couldn\'t read that PDF. Use the DARS audit downloaded as a PDF.','err'); }
+    if(turn===importing&&audit===A) buildStarter();
+  }catch(e){ if(turn!==importing) return; console.error(e); toast(darsProblem(e),'err'); }
 }
-function setWho(){ const s=audit?.student||{}; const n=(s.name||'').split(',').map(x=>x.trim()).reverse().join(' ').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()); $('#who').textContent=[n,s.program].filter(Boolean).join(' · ')+(isSample?' (sample)':''); }
-if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-$('#file').addEventListener('change',e=>{ if(e.target.files[0]){ isSample=false; importPdf(e.target.files[0]); } });
+function setWho(){ const s=audit?.student||{}; const n=(s.name||'').split(',').map(x=>x.trim()).reverse().join(' ').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()); $('#who').textContent=[n,s.program].filter(Boolean).join(' · '); }
+if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js';
+$('#file').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importPdf(f); }); // cleared so the same file can be picked again
+catchFiles(f=>/\.json$/i.test(f.name)?importPlanFile(f):importPdf(f));
 $('#buildPlan').addEventListener('click',()=>buildStarter());
 $('#refresh').addEventListener('click',()=>refreshAll(true));
 $('#exportBtn').addEventListener('click',()=>{
-  const data={app:'semester-board',version:1,exported:new Date().toISOString(),sample:isSample,audit,state,week:{open:weekOpen(),pos:weekPos}};
+  const data={app:'semester-board',version:1,exported:new Date().toISOString(),audit,state};
   const blob=new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
   const d=new Date(); a.download=`semester-plan-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-  toast('Plan exported. Keep the file somewhere safe, like your Academic Planner folder.','ok');
+  toast('Plan exported. The file has your name and grades in it, so keep it private.','ok');
 });
-$('#importPlan').addEventListener('change',async e=>{
-  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+async function importPlanFile(f){
   try{
-    const d=JSON.parse(await f.text());
-    if(d.app!=='semester-board'||!d.state||!d.state.cards) throw new Error('not a plan');
-    if(d.audit&&d.audit.requirements) audit=d.audit;
-    state=d.state; isSample=!!d.sample;
-    if(d.week&&d.week.pos){ weekPos=d.week.pos; try{localStorage.setItem(LS+'-weekpos',JSON.stringify(weekPos))}catch(err){} }
-    persist(); setWho(); $('#residency').value=state.prefs?.residency||'res'; render(); refreshAll();
-    toast(`Plan from ${new Date(d.exported).toLocaleDateString()} restored.`,'ok');
+    if(f.size>5e6) throw new Error('too big');
+    const d=JSON.parse(await f.text()), st=d&&d.app==='semester-board'&&cleanState(d.state);
+    if(!st) throw new Error('not a plan');
+    const A=cleanAudit(d.audit), when=new Date(d.exported);
+    state=buildFromAudit(A,st); audit=A; importing++;
+    persist(); setWho(); $('#residency').value=prefs().residency||'res'; render(); refreshAll();
+    toast(isNaN(when)?'Plan restored.':`Plan from ${when.toLocaleDateString()} restored.`,'ok');
   }catch(err){ console.error(err); toast('That file isn\'t a Semester Board plan. Pick a file made with Export plan.','err'); }
-});
+}
+$('#importPlan').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importPlanFile(f); });
 $('#residency').addEventListener('change',e=>{(state.prefs??={after:0,freeFri:false,maxCr:18}).residency=e.target.value;persist();render();});
 $('#financeVisibilityToggle').addEventListener('click',e=>{
   const hidden=document.documentElement.classList.toggle('hide-money');
   e.currentTarget.textContent=hidden?'Show financial info':'Hide financial info';
   drawArrows(); // the cards just moved up or down
 });
-$('#reset').addEventListener('click',()=>{ if($('#reset').dataset.armed){ if(isSample){ audit=emptyAudit(); isSample=false; setWho(); } state=buildFromAudit(audit,null); state.sections={}; if(hasAudit()) buildStarter(); else { persist(); render(); } $('#reset').textContent='Reset plan'; delete $('#reset').dataset.armed; toast(hasAudit()?'Plan reset to your starter schedule.':'Plan reset.','ok'); } else { $('#reset').dataset.armed='1'; $('#reset').textContent='Click again to reset'; setTimeout(()=>{$('#reset').textContent='Reset plan';delete $('#reset').dataset.armed;},3000);} });
+// buttons that throw work away need a second click
+function twice(id,sure,act){
+  const b=$(id), name=b.textContent; let t=null;
+  b.addEventListener('click',()=>{
+    if(t){ clearTimeout(t); t=null; b.textContent=name; act(); return; }
+    b.textContent=sure; t=setTimeout(()=>{ t=null; b.textContent=name; },3000);
+  });
+}
+twice('#reset','Click again to reset',()=>{
+  state=buildFromAudit(audit,null);
+  if(hasAudit()) buildStarter(); else { persist(); render(); }
+  toast(hasAudit()?'Plan reset to your starter schedule.':'Plan reset.','ok');
+});
+twice('#erase','Click again to erase',()=>{
+  importing++; try{ for(const k of [LS,LS+'-week',LS+'-weekpos']) localStorage.removeItem(k); }catch(e){}
+  toggleWeek(false); closeSuggest(); boot(); $('#more').open=false; toast('Erased. Your DARS and plan are no longer in this browser.','ok');
+});
 window.addEventListener('resize',()=>requestAnimationFrame(drawArrows));
 document.fonts?.ready.then(()=>drawArrows()); // web fonts change the card heights
-let isSample=false; // only true for plans saved back when the board opened with a sample student; Reset plan clears it
-const saved=load(LS);
-audit=emptyAudit();
-if(saved&&saved.state){ if(saved.audit&&saved.audit.requirements){ audit=saved.audit; isSample=!!saved.sample; } else if(saved.audit){ audit={...audit,...saved.audit}; isSample=false; }
-  state=buildFromAudit(audit,saved.state); }
-else state=buildFromAudit(audit,null);
-setWho(); $('#residency').value=state.prefs?.residency||'res'; render(); refreshAll();
+function boot(){
+  const saved=load(LS); audit=cleanAudit(saved?.audit);
+  try{ state=buildFromAudit(audit,cleanState(saved?.state)); }
+  catch(e){ console.error(e); audit=emptyAudit(); state=buildFromAudit(audit,null); }
+  setWho(); $('#residency').value=state.prefs?.residency||'res'; render();
+}
+boot(); refreshAll();
+try{ localStorage.removeItem(LS+'-weekpos'); }catch(e){} // the week view no longer moves
+window.addEventListener('storage',e=>{ if(e.key===LS||e.key===null) boot(); }); // changed in another tab
 try{ if(localStorage.getItem(LS+'-week')==='open') toggleWeek(true); }catch(e){}
 requestAnimationFrame(()=>{const c=document.querySelector('.col.current');if(c){const p=c.previousElementSibling;$('#boardwrap').scrollLeft=(p&&p.classList.contains('col')?p:c).offsetLeft-4;}});
 </script>

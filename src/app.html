@@ -160,10 +160,11 @@ abbr[title]{text-decoration:underline dotted;cursor:help}
 </div>
 
 <!--FOOTER-->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="vendor/pdf.min.js"></script>
 <script>
 /*LINES*/
 /*PARSE*/
+/*SAFE*/
 </script>
 <script>
 const $=s=>document.querySelector(s);
@@ -214,7 +215,7 @@ function render(A){
   $('#status').innerHTML=''; $('#printBtn').hidden=false;
   const S=A.summary, R=A.requirements;
   const grad=R.find(r=>/Graduation Requirement/i.test(r.title));
-  const total=+((grad&&(grad.description||'').match(/Complete (\d+) semester hours/i)||[])[1]||120);
+  const total=+((grad&&(grad.description||'').match(/Complete (\d+) semester hours/i)||[])[1])||120;
   const earned=S.earned||0, ip=S.inProgress||0, left=Math.max(0,total-earned-ip);
   // ring
   const C=2*Math.PI*58, f1=Math.min(1,earned/total), f2=Math.min(1-f1,ip/total);
@@ -225,12 +226,12 @@ function render(A){
     <text x="75" y="72" text-anchor="middle" font-family="Source Serif 4, serif" font-weight="700" font-size="30" fill="var(--ink)">${Math.round(earned/total*100)}%</text>
     <text x="75" y="94" text-anchor="middle" font-size="12" fill="var(--muted)">of ${total} hours</text></svg>`;
   // gpa tiles
-  const gpas=[{label:'Overall GPA',gpa:S.gpa,sub:`${S.attempted} graded hours`}];
+  const gpas=S.gpa!=null?[{label:'Overall GPA',gpa:S.gpa,sub:`${S.attempted} graded hours`}]:[]; // new students have no GPA yet
   R.filter(r=>r.gpa!=null&&!/Graduation Requirement/.test(r.title)).forEach(r=>{
     const min=(r.title.match(/([\d.]+) required/)||[])[1];
     gpas.push({label:r.title.replace(/\s*-\s*[\d.]+ required/,'').replace(/ GPA$/,'')+(/GPA/.test(r.title)?' GPA':' GPA'),gpa:r.gpa,sub:min?`needs ${min} or higher`:'within this requirement'});
   });
-  const tiles=gpas.slice(0,4).map(g=>`<div class="tile"><span class="eyebrow">${esc(g.label)}</span><span class="num">${g.gpa.toFixed(2)}</span><span class="sub">${esc(g.sub)}</span><div class="bar"><i style="width:${g.gpa/4*100}%"></i></div></div>`).join('');
+  const tiles=gpas.slice(0,4).map(g=>`<div class="tile"><span class="eyebrow">${esc(g.label)}</span><span class="num">${g.gpa.toFixed(2)}</span><span class="sub">${esc(g.sub)}</span><div class="bar"><i style="width:${Math.min(100,g.gpa/4*100)}%"></i></div></div>`).join('');
   // requirement counts
   const units=[]; R.forEach(r=>{ if(r.status==='info') return; if(r.subs.length) r.subs.forEach(s=>units.push(s.status)); else units.push(r.status); });
   const doneU=units.filter(s=>s==='done'||s==='ontrack').length;
@@ -244,10 +245,12 @@ function render(A){
   const name=(st.name||'').split(',').map(x=>x.trim()).reverse().join(' ').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
   // notes
   const notes=[];
-  const low=A.history.filter(c=>/^D|^F$/.test(c.grade)&&c.status==='done');
-  low.forEach(c=>notes.push({k:'warn',t:'Check grade',m:`${c.code} (${titleCase(c.title)}) has a ${c.grade}. DARS counts it, but later courses that list it as a prerequisite often need a C or better. Ask your advisor whether you need to retake it.`}));
+  const low=A.history.filter(c=>/^D/.test(c.grade)&&c.status==='done');
+  const failed=A.history.filter(c=>NOT_PASSED.test(c.grade)&&c.status==='done'&&!A.history.some(o=>o!==c&&o.code===c.code&&(o.status==='ip'||o.status==='done'&&!NOT_PASSED.test(o.grade))));
+  if(failed.length) notes.push({k:'warn',t:'No credit',m:`${esc(failed.map(c=>`${c.code} (${c.grade})`).join(', '))} earned no credit. If your degree needs it, plan to take it again.`});
+  low.forEach(c=>notes.push({k:'warn',t:'Check grade',m:`${esc(c.code)} (${titleCase(c.title)}) has a ${c.grade}. DARS counts it, but later courses that list it as a prerequisite often need a C or better. Ask your advisor whether you need to retake it.`}));
   const voids=A.history.filter(c=>c.status==='void');
-  if(voids.length) notes.push({k:'info',t:'Duplicate credit',m:`${voids.map(c=>c.code).join(', ')} appear twice. DARS shows the extra copy with 0 credit (marked X#) so the course is only counted once. Nothing for you to do.`});
+  if(voids.length) notes.push({k:'info',t:'Duplicate credit',m:`${esc([...new Set(voids.map(c=>c.code))].join(', '))} appear twice. DARS shows the extra copy with 0 credit (marked X#) so the course is only counted once. Nothing for you to do.`});
   const ipc=A.history.filter(c=>c.status==='ip');
   if(ipc.length) notes.push({k:'info',t:'In progress',m:`${ipc.length} current course${ipc.length>1?'s':''} (${ip} hours) are counted as if you pass them. If you drop or fail one, the requirement it fills will reopen.`});
   R.filter(r=>r.notes&&r.notes.some(n=>/cannot apply toward more than one/i.test(n))).slice(0,1).forEach(r=>notes.push({k:'info',t:'Double counting',m:'One course can\'t count toward more than one of Quantitative Reasoning, Pillars and Arches.'}));
@@ -373,18 +376,14 @@ function wire(){
 async function handleFile(f){
   if(!f) return;
   $('#status').innerHTML='<div class="banner info">Reading your audit…</div>';
-  try{
-    const buf=new Uint8Array(await f.arrayBuffer());
-    const doc=await pdfjsLib.getDocument({data:buf}).promise;
-    const A=parseDars(await darsLines(doc));
-    render(A);
-  }catch(e){ console.error(e); $('#status').innerHTML='<div class="banner err">Couldn\'t read that PDF. Make sure it\'s the DARS audit downloaded as a PDF (not a screenshot or scan), then try again.</div>'; }
+  try{ render(await openDars(f)); }
+  catch(e){ console.error(e); $('#out').innerHTML=''; $('#printBtn').hidden=true; $('#status').innerHTML=`<div class="banner err">${esc(darsProblem(e))}</div>`; }
 }
-if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-$('#file').addEventListener('change',e=>handleFile(e.target.files[0]));
+if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js';
+$('#file').addEventListener('change',e=>{const f=e.target.files[0]; e.target.value=''; handleFile(f);}); // cleared so the same file can be picked again
 const drop=$('#drop');
 ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
 ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');}));
-drop.addEventListener('drop',e=>handleFile(e.dataTransfer.files[0]));
+catchFiles(handleFile);
 $('#printBtn').addEventListener('click',()=>{document.querySelectorAll('details.req').forEach(d=>d.open=true);window.print();});
 </script>

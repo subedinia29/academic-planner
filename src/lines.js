@@ -12,9 +12,9 @@ async function darsLines(doc){
     for(const it of tc.items){ if(!it.str) continue;
       const y=Math.round(rot?it.transform[4]:-it.transform[5]);
       const x=rot?it.transform[5]:it.transform[4];
-      const col=Math.round((x-minX)/cw);
+      const col=Math.round((x-minX)/cw); if(!(col<400)) continue; // text far off the page isn't part of the audit
       if(!rows.has(y)) rows.set(y,[]);
-      const r=rows.get(y); for(let i=0;i<it.str.length;i++){ if(it.str[i]!==' '||r[col+i]===undefined) r[col+i]=it.str[i]; }
+      const r=rows.get(y); for(let i=0;i<it.str.length&&col+i<400;i++){ if(it.str[i]!==' '||r[col+i]===undefined) r[col+i]=it.str[i]; }
     }
     const ys=[...rows.keys()].sort((a,b)=>a-b);
     const strs=ys.map(y=>{const r=rows.get(y);let s='';for(let i=0;i<r.length;i++)s+=r[i]??' ';return s;});

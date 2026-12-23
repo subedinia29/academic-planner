@@ -1,5 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-7vxrrPHhPzpj3jX8btwowssx8Pd2i9Z3rB3H/D5lfOg=' 'sha256-viG1ZVEsA6AAyxAwrRx3x7VuSQMXpebXY6bjdhjUlI8='; worker-src 'self'; connect-src 'self' https://ais.kube.ohio.edu; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>DARS Decoder</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -223,7 +225,7 @@ abbr[title]{text-decoration:underline dotted;cursor:help}
 </div>
 
 <footer class="site-foot"><div><p><b>Student project. Not an official Ohio University website.</b> Your official DARS report and your advisor have the final word on your degree. Files you open here are read in your browser and are not uploaded.</p></div></footer>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="vendor/pdf.min.js"></script>
 <script>
 // shared: turn pdf.js pages into logical DARS lines
 async function darsLines(doc){
@@ -239,9 +241,9 @@ async function darsLines(doc){
     for(const it of tc.items){ if(!it.str) continue;
       const y=Math.round(rot?it.transform[4]:-it.transform[5]);
       const x=rot?it.transform[5]:it.transform[4];
-      const col=Math.round((x-minX)/cw);
+      const col=Math.round((x-minX)/cw); if(!(col<400)) continue; // text far off the page isn't part of the audit
       if(!rows.has(y)) rows.set(y,[]);
-      const r=rows.get(y); for(let i=0;i<it.str.length;i++){ if(it.str[i]!==' '||r[col+i]===undefined) r[col+i]=it.str[i]; }
+      const r=rows.get(y); for(let i=0;i<it.str.length&&col+i<400;i++){ if(it.str[i]!==' '||r[col+i]===undefined) r[col+i]=it.str[i]; }
     }
     const ys=[...rows.keys()].sort((a,b)=>a-b);
     const strs=ys.map(y=>{const r=rows.get(y);let s='';for(let i=0;i<r.length;i++)s+=r[i]??' ';return s;});
@@ -261,15 +263,15 @@ async function darsLines(doc){
 if(typeof module!=='undefined') module.exports={darsLines};
 
 // DARS text -> structured audit
-const GRADES='A|A-|B\\+|B|B-|C\\+|C|C-|D\\+|D|D-|F|IPPF|IP|TTC|TR|CR|NC|PR|WP|WF|W|AU|NR|I|P|S|U';
-const COURSE_RE=new RegExp('^\\s+(AP-\\d|PLXX|TR\\S*|(?:Fa|Sp|Su|Wi)\\d\\d)\\s+([A-Z][A-Z0-9]{0,4}?)\\s*(\\d{4}[A-Z]?)\\s+(\\d+\\.\\d+)\\s+(?:('+GRADES+')\\s+)?(?:(X#|>[LRXS])\\s*)?(.*)$');
+const GRADES='A|A-|B\\+|B|B-|C\\+|C|C-|D\\+|D|D-|FN|FS|F|IPPF|IP|TTC|TR|CR|NC|PR|WP|WF|WN|W|AU|NR|I|P|S|U';
+const COURSE_RE=new RegExp('^\\s+(AP-\\d|PLXX|TR\\S*|(?:Fa|Sp|Su|Wi)\\d\\d)\\s+([A-Z][A-Z0-9]{0,4}?)\\s*([D\\d]\\d{3}[A-Z]?)\\s+(\\d+\\.\\d+)\\s+(?:('+GRADES+')\\s+)?(?:(X#|>[LRXS])\\s*)?(.*)$');
 const TOP_RE=/^(IP OK|IP NO|OK|NO|NA|OPT)\s+(.+)$/;
 const SUB_RE=/^\s*(IP\+|IP-|\+R|-R|\+|-)\s+(\d+)\)\s*(.*)$/;
 function termInfo(t){
   if(t.startsWith('AP')) return {label:'AP credit',order:0,kind:'ap'};
   if(t==='PLXX') return {label:'Placement',order:0,kind:'pl'};
   if(t.startsWith('TR')) return {label:'Transfer',order:0,kind:'tr'};
-  const s=t.slice(0,2), yy=+t.slice(2); const y=2000+yy;
+  const s=t.slice(0,2), yy=+t.slice(2); const y=(yy>70?1900:2000)+yy;
   const map={Fa:['Fall',y-1,3],Sp:['Spring',y,1],Su:['Summer',y,2],Wi:['Winter',y,0]};
   const [n,yr,o]=map[s]; return {label:`${n} ${yr}`,order:yr*10+o,kind:'term'};
 }
@@ -373,6 +375,94 @@ function parseDars({header,lines}){
 }
 if(typeof module!=='undefined') module.exports={parseDars,parseCourse};
 
+// Checks for anything that comes from outside the page: saved plans, plan files, DARS files and OU's course site.
+// Only known fields with the expected type and size get through, and everything else is dropped.
+const COURSE_CODE=/^[A-Z][A-Z0-9]{0,4} [D\d]\d{3}[A-Z]?$/; // MATH D005 and the like are prep courses
+const TERM_NAME=/^(Winter|Spring|Summer|Fall) (19|20)\d\d$/;
+const safeText=(v,max=200)=>typeof v==='string'?v.slice(0,max):'';
+const safeNum=(v,max)=>{v=Number(v);return v>0?Math.min(v,max):0};
+const safeList=(v,max)=>Array.isArray(v)?v.slice(0,max).filter(x=>x&&typeof x==='object'):[];
+const safeMap=v=>v&&typeof v==='object'&&!Array.isArray(v)?Object.entries(v).slice(0,2000):[];
+const oneOf=(v,list,other)=>list.includes(v)?v:other;
+
+// grades that finish a class without credit, so it still has to be taken
+const NOT_PASSED=/^(F|FN|FS|W|WP|WF|WN|AU|NR|NC|I|U|PR)$/;
+
+// Keeps only what the board uses. GPA, advisor and other personal details in a DARS are never saved.
+function cleanAudit(a){
+  a=a&&typeof a==='object'?a:{};
+  const s=a.student||{}, sum=a.summary||{}, seen={};
+  return {
+    student:{name:safeText(s.name),program:safeText(s.program)},
+    summary:{earned:safeNum(sum.earned,999),inProgress:safeNum(sum.inProgress,99)},
+    history:safeList(a.history,400).filter(c=>COURSE_CODE.test(c.code)&&(c.termKind!=='term'||TERM_NAME.test(c.termLabel))).map(c=>({
+      code:c.code,title:safeText(c.title),credits:safeNum(c.credits,30),termKind:oneOf(c.termKind,['term','ap','tr','pl'],'tr'),termLabel:safeText(c.termLabel,20),
+      grade:/^[A-Z]{1,4}[+-]?$/.test(c.grade)?c.grade:'',status:oneOf(c.status,['done','ip','void','pl'],'void')})),
+    requirements:safeList(a.requirements,150).map(r=>{
+      let title=safeText(r.title)||'Requirement'; const n=seen['#'+title]=(seen['#'+title]||0)+1; if(n>1) title+=` (${n})`; // two with one name would share their spots
+      return {title,status:safeText(r.status,10),description:safeText(r.description,1000),needs:safeText(r.needs),
+        subs:safeList(r.subs,60).map(x=>({num:safeNum(x.num,999),title:safeText(x.title,400),status:safeText(x.status,10),needs:safeText(x.needs),
+          options:(Array.isArray(x.options)?x.options:[]).slice(0,1500).map(o=>safeText(o,120)).filter(Boolean)}))};
+    })
+  };
+}
+function cleanState(s){
+  if(!s||typeof s!=='object'||!TERM_NAME.test(s.current)||!Array.isArray(s.cols)) return null;
+  const isCol=t=>t==='Before OU'||TERM_NAME.test(t);
+  const cards={}, sections={}, scholarships={};
+  for(const [code,c] of safeMap(s.cards)){
+    if(!c||typeof c!=='object'||c.locked) continue; // finished classes always come from the DARS
+    const spot=c.spot===true&&/^SPOT /.test(code)&&code.length<300;
+    if(!spot&&!COURSE_CODE.test(code)) continue;
+    const term=TERM_NAME.test(c.term)?c.term:null;
+    if(spot&&!term) continue;
+    cards[code]={code,title:safeText(c.title),credits:safeNum(c.credits,30)||(spot?3:0),term,kind:'planned',req:safeText(c.req),userAdded:!!c.userAdded,markedDone:!!c.markedDone};
+    if(typeof c.slot==='string') cards[code].slot=safeText(c.slot,300);
+    if(spot) cards[code].spot=true;
+  }
+  for(const [k,v] of safeMap(s.sections)){
+    const at=k.lastIndexOf('@');
+    if(COURSE_CODE.test(k.slice(0,at))&&TERM_NAME.test(k.slice(at+1))) sections[k]=Object.fromEntries(safeMap(v).filter(([a,b])=>a!=='__proto__'&&typeof b==='string').map(([a,b])=>[a.slice(0,40),b.slice(0,20)]));
+  }
+  for(const [k,v] of safeMap(s.scholarships)) if(TERM_NAME.test(k)) scholarships[k]=safeNum(v,1e6);
+  const p=s.prefs||{};
+  return {cols:[...new Set(s.cols.filter(isCol))].slice(0,80),current:s.current,cards,sections,scholarships,
+    prefs:{residency:oneOf(p.residency,['res','non'],'res'),after:oneOf(p.after,[0,540,600,660,720],0),freeFri:!!p.freeFri,maxCr:Math.max(6,safeNum(p.maxCr,24)||18)}};
+}
+// one section row from OU's course site
+function cleanSection(r){
+  const time=t=>/^\d{1,2}:\d\d/.test(t)?t.slice(0,5):null;
+  return [safeText(r.component,40),safeText(r.section,20),safeList(r.meetings,20).map(m=>[(Array.isArray(m.days)?m.days:[]).join('').slice(0,20),time(m.startTime),time(m.endTime),safeText(m.roomAndBuilding,80)]),
+    safeText((r.primaryInstructor||{}).displayName,80)||'Staff',safeText(r.status,20),safeNum(r.enrolled,9999),safeNum(r.maxEnrolled,9999)];
+}
+
+// Opens a DARS PDF. Code hidden inside a PDF is never run, and oversized files are refused.
+async function openDars(f){
+  if(!window.pdfjsLib) throw new Error('reader');
+  if(!f||!f.size) throw new Error('empty');
+  if(f.size>20e6) throw new Error('big');
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false,enableXfa:false}).promise;
+  try{
+    if(doc.numPages>80) throw new Error('big');
+    const A=parseDars(await darsLines(doc));
+    if(!A.requirements.length) throw new Error('not dars');
+    return A;
+  } finally { doc.destroy(); }
+}
+function darsProblem(e){
+  const why=e&&(e.name==='PasswordException'?'password':e.message);
+  return {password:'That PDF has a password. Save a copy without one, then try again.',big:'That PDF is too big to be a DARS audit.',empty:'That file is empty.',
+    reader:'The PDF reader didn\'t load. Keep the vendor folder next to this page, then refresh.','not dars':'That PDF isn\'t a DARS audit. Run your audit in DARS and download it as a PDF.'}[why]
+    ||'Couldn\'t read that PDF. Use the DARS audit downloaded as a PDF, not a scan or a screenshot.';
+}
+// Dropping a file outside the box would make the browser leave the page, so take it as an import instead.
+function catchFiles(use){
+  const hasFile=e=>[...(e.dataTransfer?.types||[])].includes('Files');
+  window.addEventListener('dragover',e=>{ if(hasFile(e)) e.preventDefault(); });
+  window.addEventListener('drop',e=>{ if(!hasFile(e)) return; e.preventDefault(); if(e.dataTransfer.files[0]) use(e.dataTransfer.files[0]); });
+}
+if(typeof module!=='undefined') module.exports={cleanAudit,cleanState,cleanSection,NOT_PASSED};
+
 </script>
 <script>
 const $=s=>document.querySelector(s);
@@ -423,7 +513,7 @@ function render(A){
   $('#status').innerHTML=''; $('#printBtn').hidden=false;
   const S=A.summary, R=A.requirements;
   const grad=R.find(r=>/Graduation Requirement/i.test(r.title));
-  const total=+((grad&&(grad.description||'').match(/Complete (\d+) semester hours/i)||[])[1]||120);
+  const total=+((grad&&(grad.description||'').match(/Complete (\d+) semester hours/i)||[])[1])||120;
   const earned=S.earned||0, ip=S.inProgress||0, left=Math.max(0,total-earned-ip);
   // ring
   const C=2*Math.PI*58, f1=Math.min(1,earned/total), f2=Math.min(1-f1,ip/total);
@@ -434,12 +524,12 @@ function render(A){
     <text x="75" y="72" text-anchor="middle" font-family="Source Serif 4, serif" font-weight="700" font-size="30" fill="var(--ink)">${Math.round(earned/total*100)}%</text>
     <text x="75" y="94" text-anchor="middle" font-size="12" fill="var(--muted)">of ${total} hours</text></svg>`;
   // gpa tiles
-  const gpas=[{label:'Overall GPA',gpa:S.gpa,sub:`${S.attempted} graded hours`}];
+  const gpas=S.gpa!=null?[{label:'Overall GPA',gpa:S.gpa,sub:`${S.attempted} graded hours`}]:[]; // new students have no GPA yet
   R.filter(r=>r.gpa!=null&&!/Graduation Requirement/.test(r.title)).forEach(r=>{
     const min=(r.title.match(/([\d.]+) required/)||[])[1];
     gpas.push({label:r.title.replace(/\s*-\s*[\d.]+ required/,'').replace(/ GPA$/,'')+(/GPA/.test(r.title)?' GPA':' GPA'),gpa:r.gpa,sub:min?`needs ${min} or higher`:'within this requirement'});
   });
-  const tiles=gpas.slice(0,4).map(g=>`<div class="tile"><span class="eyebrow">${esc(g.label)}</span><span class="num">${g.gpa.toFixed(2)}</span><span class="sub">${esc(g.sub)}</span><div class="bar"><i style="width:${g.gpa/4*100}%"></i></div></div>`).join('');
+  const tiles=gpas.slice(0,4).map(g=>`<div class="tile"><span class="eyebrow">${esc(g.label)}</span><span class="num">${g.gpa.toFixed(2)}</span><span class="sub">${esc(g.sub)}</span><div class="bar"><i style="width:${Math.min(100,g.gpa/4*100)}%"></i></div></div>`).join('');
   // requirement counts
   const units=[]; R.forEach(r=>{ if(r.status==='info') return; if(r.subs.length) r.subs.forEach(s=>units.push(s.status)); else units.push(r.status); });
   const doneU=units.filter(s=>s==='done'||s==='ontrack').length;
@@ -453,10 +543,12 @@ function render(A){
   const name=(st.name||'').split(',').map(x=>x.trim()).reverse().join(' ').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
   // notes
   const notes=[];
-  const low=A.history.filter(c=>/^D|^F$/.test(c.grade)&&c.status==='done');
-  low.forEach(c=>notes.push({k:'warn',t:'Check grade',m:`${c.code} (${titleCase(c.title)}) has a ${c.grade}. DARS counts it, but later courses that list it as a prerequisite often need a C or better. Ask your advisor whether you need to retake it.`}));
+  const low=A.history.filter(c=>/^D/.test(c.grade)&&c.status==='done');
+  const failed=A.history.filter(c=>NOT_PASSED.test(c.grade)&&c.status==='done'&&!A.history.some(o=>o!==c&&o.code===c.code&&(o.status==='ip'||o.status==='done'&&!NOT_PASSED.test(o.grade))));
+  if(failed.length) notes.push({k:'warn',t:'No credit',m:`${esc(failed.map(c=>`${c.code} (${c.grade})`).join(', '))} earned no credit. If your degree needs it, plan to take it again.`});
+  low.forEach(c=>notes.push({k:'warn',t:'Check grade',m:`${esc(c.code)} (${titleCase(c.title)}) has a ${c.grade}. DARS counts it, but later courses that list it as a prerequisite often need a C or better. Ask your advisor whether you need to retake it.`}));
   const voids=A.history.filter(c=>c.status==='void');
-  if(voids.length) notes.push({k:'info',t:'Duplicate credit',m:`${voids.map(c=>c.code).join(', ')} appear twice. DARS shows the extra copy with 0 credit (marked X#) so the course is only counted once. Nothing for you to do.`});
+  if(voids.length) notes.push({k:'info',t:'Duplicate credit',m:`${esc([...new Set(voids.map(c=>c.code))].join(', '))} appear twice. DARS shows the extra copy with 0 credit (marked X#) so the course is only counted once. Nothing for you to do.`});
   const ipc=A.history.filter(c=>c.status==='ip');
   if(ipc.length) notes.push({k:'info',t:'In progress',m:`${ipc.length} current course${ipc.length>1?'s':''} (${ip} hours) are counted as if you pass them. If you drop or fail one, the requirement it fills will reopen.`});
   R.filter(r=>r.notes&&r.notes.some(n=>/cannot apply toward more than one/i.test(n))).slice(0,1).forEach(r=>notes.push({k:'info',t:'Double counting',m:'One course can\'t count toward more than one of Quantitative Reasoning, Pillars and Arches.'}));
@@ -582,19 +674,15 @@ function wire(){
 async function handleFile(f){
   if(!f) return;
   $('#status').innerHTML='<div class="banner info">Reading your audit…</div>';
-  try{
-    const buf=new Uint8Array(await f.arrayBuffer());
-    const doc=await pdfjsLib.getDocument({data:buf}).promise;
-    const A=parseDars(await darsLines(doc));
-    render(A);
-  }catch(e){ console.error(e); $('#status').innerHTML='<div class="banner err">Couldn\'t read that PDF. Make sure it\'s the DARS audit downloaded as a PDF (not a screenshot or scan), then try again.</div>'; }
+  try{ render(await openDars(f)); }
+  catch(e){ console.error(e); $('#out').innerHTML=''; $('#printBtn').hidden=true; $('#status').innerHTML=`<div class="banner err">${esc(darsProblem(e))}</div>`; }
 }
-if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-$('#file').addEventListener('change',e=>handleFile(e.target.files[0]));
+if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js';
+$('#file').addEventListener('change',e=>{const f=e.target.files[0]; e.target.value=''; handleFile(f);}); // cleared so the same file can be picked again
 const drop=$('#drop');
 ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
 ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');}));
-drop.addEventListener('drop',e=>handleFile(e.dataTransfer.files[0]));
+catchFiles(handleFile);
 $('#printBtn').addEventListener('click',()=>{document.querySelectorAll('details.req').forEach(d=>d.open=true);window.print();});
 </script>
 

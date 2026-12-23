@@ -1,13 +1,13 @@
 // DARS text -> structured audit
-const GRADES='A|A-|B\\+|B|B-|C\\+|C|C-|D\\+|D|D-|F|IPPF|IP|TTC|TR|CR|NC|PR|WP|WF|W|AU|NR|I|P|S|U';
-const COURSE_RE=new RegExp('^\\s+(AP-\\d|PLXX|TR\\S*|(?:Fa|Sp|Su|Wi)\\d\\d)\\s+([A-Z][A-Z0-9]{0,4}?)\\s*(\\d{4}[A-Z]?)\\s+(\\d+\\.\\d+)\\s+(?:('+GRADES+')\\s+)?(?:(X#|>[LRXS])\\s*)?(.*)$');
+const GRADES='A|A-|B\\+|B|B-|C\\+|C|C-|D\\+|D|D-|FN|FS|F|IPPF|IP|TTC|TR|CR|NC|PR|WP|WF|WN|W|AU|NR|I|P|S|U';
+const COURSE_RE=new RegExp('^\\s+(AP-\\d|PLXX|TR\\S*|(?:Fa|Sp|Su|Wi)\\d\\d)\\s+([A-Z][A-Z0-9]{0,4}?)\\s*([D\\d]\\d{3}[A-Z]?)\\s+(\\d+\\.\\d+)\\s+(?:('+GRADES+')\\s+)?(?:(X#|>[LRXS])\\s*)?(.*)$');
 const TOP_RE=/^(IP OK|IP NO|OK|NO|NA|OPT)\s+(.+)$/;
 const SUB_RE=/^\s*(IP\+|IP-|\+R|-R|\+|-)\s+(\d+)\)\s*(.*)$/;
 function termInfo(t){
   if(t.startsWith('AP')) return {label:'AP credit',order:0,kind:'ap'};
   if(t==='PLXX') return {label:'Placement',order:0,kind:'pl'};
   if(t.startsWith('TR')) return {label:'Transfer',order:0,kind:'tr'};
-  const s=t.slice(0,2), yy=+t.slice(2); const y=2000+yy;
+  const s=t.slice(0,2), yy=+t.slice(2); const y=(yy>70?1900:2000)+yy;
   const map={Fa:['Fall',y-1,3],Sp:['Spring',y,1],Su:['Summer',y,2],Wi:['Winter',y,0]};
   const [n,yr,o]=map[s]; return {label:`${n} ${yr}`,order:yr*10+o,kind:'term'};
 }

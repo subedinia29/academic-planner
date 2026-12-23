@@ -1,5 +1,5 @@
 # Builds the two pages in the folder above from the sources here.
-import os
+import os,re,hashlib,base64
 here=os.path.dirname(os.path.abspath(__file__)); out=os.path.dirname(here)
 r=lambda f:open(os.path.join(here,f),encoding='utf-8').read()
 FONTS='''<link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,8 +20,11 @@ FOOTER=f'''<footer class="site-foot"><div><p><b>{UNOFFICIAL}</b> Your official D
 for src,dst,_ in PAGES:
   page=r(src)
   for mark,text in [('<!--FONTS-->',FONTS),('/*THEME*/',r('theme.css')),('<!--HEADER-->',header(dst)),('<!--FOOTER-->',FOOTER),
-                    ('/*LINES*/',r('lines.js')),('/*PARSE*/',r('parse.js')),('/*OFFER*/',r('offer.json'))]:
+                    ('/*LINES*/',r('lines.js')),('/*PARSE*/',r('parse.js')),('/*SAFE*/',r('safe.js')),('/*OFFER*/',r('offer.json').replace('<','\\u003c'))]:
     page=page.replace(mark,text)
-  head='<!doctype html>\n<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n'
+  # Only the scripts built into the page and the PDF reader in vendor/ may run, and the page may only talk to OU's course site.
+  sums=' '.join("'sha256-%s'"%base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in re.findall(r'<script>(.*?)</script>',page,re.S))
+  policy=f"default-src 'none'; script-src 'self' {sums}; worker-src 'self'; connect-src 'self' https://ais.kube.ohio.edu; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+  head='<!doctype html>\n<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n'+f'<meta http-equiv="Content-Security-Policy" content="{policy}">\n<meta name="referrer" content="no-referrer">\n'
   open(os.path.join(out,dst),'w',encoding='utf-8').write(head+page+'\n</html>')
 print('built')
