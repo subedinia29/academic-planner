@@ -9,11 +9,10 @@ UNOFFICIAL='Student project. Not an official Ohio University website.'
 PAGES=[('planner.html','semester-board.html','Semester Board'),('app.html','dars-decoder.html','DARS Decoder')]
 def header(current):
   links=''.join(f'<a href="{dst}"{" aria-current=page" if dst==current else ""}>{name}</a>' for _,dst,name in PAGES)
-  return f'''<header class="site">
-  <div class="aux">{UNOFFICIAL}</div>
+  return f'''<header>
   <div class="mast">
-    <span class="mark" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#fff" stroke-width="2.5"><path d="M4 8h26v22H4zM4 15h26M11 3v8M23 3v8"/><path d="m12 22 4 4 7-7"/></svg></span>
-    <span class="site-name">Academic Planner</span>
+    <span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 34 34" fill="none" stroke="#fff" stroke-width="2.5"><path d="M4 8h26v22H4zM4 15h26M11 3v8M23 3v8"/><path d="m12 22 4 4 7-7"/></svg></span>
+    <div class="site"><span class="site-name">Academic Planner</span><span class="aux">{UNOFFICIAL}</span></div>
     <nav aria-label="Tools">{links}</nav>
   </div>
 </header>'''

@@ -35,10 +35,11 @@ a{color:var(--accent)}
 .muted{color:var(--muted)}
 
 /* site header */
-.aux{background:var(--accent-dark);color:#fff;font-size:.82rem;padding:6px var(--gutter)}
+.site{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 14px}
+.aux{color:var(--muted);font-size:.8rem}
 .mast{display:flex;align-items:center;gap:18px;padding-right:var(--gutter);border-bottom:1px solid var(--line);background:#fff}
-.mark{align-self:stretch;min-height:64px;width:84px;flex:none;display:grid;place-items:center;background:var(--accent);margin-left:var(--gutter)}
-.site-name{font-family:var(--display);font-weight:600;font-size:1.45rem;color:var(--plan);white-space:nowrap}
+.mark{align-self:stretch;min-height:46px;width:56px;flex:none;display:grid;place-items:center;background:var(--accent);margin-left:var(--gutter)}
+.site-name{font-family:var(--display);font-weight:600;font-size:1.25rem;color:var(--plan);white-space:nowrap}
 .mast nav{display:flex;flex-wrap:wrap;gap:4px 22px;margin-left:auto}
 .mast nav a{font-weight:700;text-decoration:none;padding:6px 0;border-bottom:3px solid transparent}
 .mast nav a:hover{text-decoration:underline;text-underline-offset:4px}
@@ -54,24 +55,29 @@ a{color:var(--accent)}
 .site-foot p{margin:0;max-width:75ch}
 @media (max-width:700px){
   .mast{flex-wrap:wrap;gap:0 14px}
-  .mark{width:64px;min-height:52px}
-  .site-name{font-size:1.2rem}
+  .mark{width:50px}
+  .site{flex:1;padding:5px 0}
   .mast nav{width:100%;margin:0;padding:4px var(--gutter);gap:2px 18px;font-size:.92rem}
 }
-@media print{.aux,.mast,.hero,.site-foot{display:none!important}}
+@media print{.mast,.hero,.site-foot{display:none!important}}
 
 html,body{height:100%}
 body{font-size:15px;line-height:1.45}
 .code{font-family:var(--mono);font-weight:600;font-size:.82rem;white-space:nowrap}
 
 .page{height:100%;display:flex;flex-direction:column}
-.app{flex:1;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);padding:14px var(--gutter);gap:12px}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.brand h1{font-size:1.6rem}
-.stats{display:flex;gap:14px;flex-wrap:wrap;font-size:.9rem}
+.app{flex:1;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);padding:8px var(--gutter) 10px;gap:8px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:6px 16px;flex-wrap:wrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.stats{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:.9rem}
 .stats b{font-variant-numeric:tabular-nums}
-.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:.88rem}
+.actions button,.actions .btn{padding:4px 11px}
+.more{position:relative}
+.more summary{list-style:none}
+.more summary::-webkit-details-marker{display:none}
+.more .menu{position:absolute;right:0;top:calc(100% + 4px);z-index:45;width:230px;display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--surface);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.more .menu button,.more .menu .btn{text-align:left}
 .key{display:flex;gap:12px;flex-wrap:wrap;font-size:.82rem;color:var(--muted);align-items:center}
 .key svg{vertical-align:middle}
 
@@ -87,16 +93,19 @@ body{font-size:15px;line-height:1.45}
 .slot input{flex:1;min-width:0;font-size:.85rem}
 
 .boardwrap{overflow:auto;min-height:0;position:relative}
-.board{position:relative;display:flex;gap:14px;align-items:flex-start;padding:2px 2px 24px;min-height:100%;width:max-content}
-.col{width:220px;flex:none;background:var(--sunk);display:flex;flex-direction:column;min-height:300px;border:2px solid transparent}
+.board{position:relative;display:flex;gap:14px;align-items:flex-start;padding:0 2px 4px;min-height:100%;width:max-content}
+.col{width:220px;flex:none;background:var(--sunk);display:flex;flex-direction:column;min-height:200px;border:2px solid transparent}
 .col.past{opacity:.92}
 .col.current{border-color:var(--prog-line)}
 .col.drop-ok{border-color:var(--accent);background:var(--accent-soft)}
 .col.drop-bad{border-color:var(--need);background:var(--need-soft)}
-.col header{padding:10px 12px 6px;display:flex;flex-direction:column;gap:2px}
-.col header .t{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
-.col header .t b{font-family:var(--display);font-size:1.15rem;color:var(--accent)}
-.fees{display:flex;flex-direction:column;gap:1px;font-size:.76rem;background:var(--surface);border:1px solid var(--line);padding:5px 8px;margin:2px 0 4px}
+.col header{padding:6px 10px 4px;display:flex;flex-direction:column;gap:2px}
+.col header .t{display:flex;align-items:baseline;gap:8px}
+.col header .t button{margin-left:auto}
+.col header .cr{font-size:.78rem;color:var(--muted);white-space:nowrap}
+.col header .cr.heavy{color:var(--need);font-weight:700}
+.col header .t b{font-family:var(--display);font-size:1.08rem;white-space:nowrap;color:var(--accent)}
+.fees{display:flex;flex-direction:column;gap:1px;font-size:.76rem;background:var(--surface);border:1px solid var(--line);padding:3px 8px;margin:1px 0 2px}
 .frow{display:flex;justify-content:space-between;gap:8px;color:var(--muted)}
 .frow b{color:var(--ink);font-variant-numeric:tabular-nums;font-weight:600}
 .frow.tot{border-top:1px solid var(--line);margin-top:2px;padding-top:2px;color:var(--ink);font-weight:700}
@@ -109,18 +118,16 @@ body{font-size:15px;line-height:1.45}
 .addcls button{font-size:.75rem;padding:3px 8px}
 .slot.covered{border-style:solid;border-color:var(--done);background:var(--done-soft)}
 .slot .ok{color:var(--done);font-weight:600}
-.col header .meta{font-size:.78rem;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
 .tag{font-size:.7rem;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--surface);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
-.tag.posted{color:var(--done);border-color:var(--done)}
-.tag.heavy{color:var(--need);border-color:var(--need)}
-.col .cards{display:flex;flex-direction:column;gap:8px;padding:6px 10px 12px;flex:1}
+.col .cards{display:flex;flex-direction:column;gap:6px;padding:4px 8px 8px;flex:1}
 .col .rm{font-size:.75rem;padding:1px 6px}
 .addcol{width:150px;flex:none;display:flex;flex-direction:column;gap:6px}
 
-.card{position:relative;z-index:2;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--arrow);padding:7px 9px;display:flex;flex-direction:column;gap:3px;cursor:grab;user-select:none;transition:opacity .15s, box-shadow .15s}
+.card{position:relative;z-index:2;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--arrow);padding:5px 8px;display:flex;flex-direction:column;gap:2px;cursor:grab;user-select:none;transition:opacity .15s, box-shadow .15s}
 .card:active{cursor:grabbing}
 .card .l1{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .card .ttl{font-size:.83rem;line-height:1.25}
+.fit1 .ttl,.fit1 .where{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .sec{font-size:.75rem;color:var(--muted);display:flex;flex-direction:column;gap:2px}
 .card select{font-size:.75rem;padding:2px 4px;max-width:100%}
 .card .badges{display:flex;gap:4px;flex-wrap:wrap}
@@ -143,6 +150,25 @@ body{font-size:15px;line-height:1.45}
 /* a held spot: a requirement the student still has to choose a class for */
 .card.spot{border:2px dashed var(--accent)}
 .card.spot .addcls{margin:2px 0 0}
+/* fitBoard() steps through these until the tallest semester fits the window */
+.fit2 .card .where{display:none}
+.fit2 .cards{gap:4px;padding-bottom:5px}
+.fit2 .card{padding:3px 7px;gap:1px}
+.fit2 .card select{padding:0 2px}
+.fit2 .addcls input,.fit2 .addcls button{padding-block:1px}
+.fit3 .card:not(.spot){display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:6px;align-items:baseline}
+.fit3 .card:not(.spot) .l1{display:contents}
+.fit3 .card:not(.spot) .l1>:last-child{grid-column:3;grid-row:1}
+.fit3 .card:not(.spot) .ttl{grid-column:2;grid-row:1;font-size:.76rem}
+.fit3 .card:not(.spot)>:not(.l1,.ttl){grid-column:1/-1}
+.fit3 .card .sec{flex-direction:row}
+.fit3 .card .sec select{flex:1;min-width:0}
+.fit4 .cards{gap:2px;padding-top:2px}
+.fit4 .card{line-height:1.25;padding-block:1px}
+.fit4 .card.spot{display:grid;grid-template-columns:minmax(0,1fr) 88px;column-gap:4px;align-items:center}
+.fit4 .card.spot .addcls{margin:0}
+.fit4 .card.spot .addcls button{display:none}
+.fit4 .fees{line-height:1.25;padding-block:1px}
 .build{width:100%;margin-top:8px}
 html.hide-money [data-financial-content]{display:none!important}
 svg#arrows{position:absolute;left:0;top:0;pointer-events:none;z-index:1;overflow:visible}
@@ -159,16 +185,13 @@ svg#arrows path[data-from]{fill:none;stroke-width:2;transition:opacity .15s}
 
 /* week view */
 .week{position:fixed;z-index:40;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(520px,calc(100vw - 32px));height:min(430px,calc(100vh - 32px));min-width:300px;min-height:180px;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);box-shadow:0 12px 36px rgba(0,0,0,.22);resize:both;overflow:hidden}
-.week.min{height:auto!important;min-height:0;resize:none;width:auto!important;min-width:0}
+.week.min{display:none}
 .weekbar{padding:8px 10px 8px 12px;cursor:move;touch-action:none;border-bottom:1px solid var(--line);gap:8px!important}
-.week.min .weekbar{border-bottom:0}
 .weekbar h2{font-size:.98rem!important}
 .weekbar select{font-size:.8rem;padding:2px 4px}
 .weekbar button{padding:3px 9px;font-size:.82rem}
 .week #weekMeta{font-size:.78rem;flex-basis:100%;order:5}
-.week.min #weekMeta,.week.min .unsched.semlabel{display:none}
 .weekbody{overflow:auto;padding:8px 10px 10px;display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}
-.week.min .weekbody{display:none}
 .weekhead{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
 .weekhead h2{font-size:1.15rem}
 .wgridwrap{overflow-x:auto}
@@ -204,7 +227,7 @@ body.sug-open .week:not([style*="left"]){right:calc(392px + env(safe-area-inset-
 .sitem .sreq{font-size:.72rem}
 .sitem .stime{font-size:.76rem;font-family:var(--mono)}
 .blk.ghost{background:transparent;border:2px dashed var(--accent);color:var(--accent);z-index:2}
-.sugbtn{font-size:.72rem;padding:1px 8px}
+.sugbtn{font-size:.72rem;padding:1px 6px}
 .reclink{font-size:.7rem;padding:0 6px;margin-left:6px;text-transform:none;letter-spacing:0;font-weight:600;vertical-align:middle}
 
 @media (max-width:760px){
@@ -218,26 +241,32 @@ body.sug-open .week:not([style*="left"]){right:calc(392px + env(safe-area-inset-
 </style>
 
 <div class="page">
-<header class="site">
-  <div class="aux">Student project. Not an official Ohio University website.</div>
+<header>
   <div class="mast">
-    <span class="mark" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#fff" stroke-width="2.5"><path d="M4 8h26v22H4zM4 15h26M11 3v8M23 3v8"/><path d="m12 22 4 4 7-7"/></svg></span>
-    <span class="site-name">Academic Planner</span>
+    <span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 34 34" fill="none" stroke="#fff" stroke-width="2.5"><path d="M4 8h26v22H4zM4 15h26M11 3v8M23 3v8"/><path d="m12 22 4 4 7-7"/></svg></span>
+    <div class="site"><span class="site-name">Academic Planner</span><span class="aux">Student project. Not an official Ohio University website.</span></div>
     <nav aria-label="Tools"><a href="semester-board.html" aria-current=page>Semester Board</a><a href="dars-decoder.html">DARS Decoder</a></nav>
   </div>
 </header>
 <div class="app">
   <div class="top">
-    <div class="brand"><h1>Semester Board</h1><span class="muted" id="who"></span></div>
+    <h1 class="sr">Semester Board</h1>
     <div class="stats" id="stats"></div>
     <div class="actions">
       <label class="btn primary" for="file">Import DARS PDF<input id="file" type="file" accept="application/pdf,.pdf" hidden></label>
       <button type="button" id="financeVisibilityToggle">Hide financial info</button>
-      <select id="residency" aria-label="Tuition rate" data-financial-content><option value="res">Ohio resident</option><option value="non">Non-resident</option></select>
-      <button type="button" id="refresh">Refresh schedules</button>
-      <button type="button" id="exportBtn">Export plan</button>
-      <label class="btn" for="importPlan">Import plan<input id="importPlan" type="file" accept="application/json,.json" hidden></label>
-      <button type="button" id="reset">Reset plan</button>
+      <button type="button" id="weekShow">Week view</button>
+      <details class="more" id="more">
+        <summary class="btn">More</summary>
+        <div class="menu">
+          <span class="muted" id="who"></span>
+          <select id="residency" aria-label="Tuition rate" data-financial-content><option value="res">Ohio resident</option><option value="non">Non-resident</option></select>
+          <button type="button" id="refresh">Refresh schedules</button>
+          <button type="button" id="exportBtn">Export plan</button>
+          <label class="btn" for="importPlan">Import plan<input id="importPlan" type="file" accept="application/json,.json" hidden></label>
+          <button type="button" id="reset">Reset plan</button>
+        </div>
+      </details>
     </div>
   </div>
   <div class="main">
@@ -266,7 +295,7 @@ body.sug-open .week:not([style*="left"]){right:calc(392px + env(safe-area-inset-
       <h2 id="weekTitle">Week view</h2>
       <label class="unsched semlabel"><select id="weekTerm" aria-label="Semester to show"></select></label>
       <span class="muted" id="weekMeta"></span>
-      <button type="button" id="weekToggle" aria-expanded="false">Open ▲</button>
+      <button type="button" id="weekToggle">Close</button>
     </div>
     <div class="weekbody">
       <div class="wgridwrap"><div class="wgrid" id="wgrid"></div></div>
@@ -710,14 +739,14 @@ function cardHtml(c){
       const comps=[...new Set(secs.map(s=>s[0]))];
       secHtml=`<div class="sec">${comps.map(comp=>{const opts=secs.filter(s=>s[0]===comp);
         return `<select data-sec="${esc(c.code)}" data-comp="${esc(comp)}" aria-label="${esc(comp)} section">${opts.map(s=>`<option value="${esc(s[1])}" ${pick[comp]===s[1]?'selected':''}>${esc(comp.slice(0,3))} ${esc(s[1])}: ${s[2].map(m=>m[1]&&m[1]!=='None'?`${m[0]} ${fmt(m[1])}–${fmt(m[2])}`:'TBA').join(', ')}</option>`).join('')}</select>`}).join('')}
-        ${comps.map(comp=>{const s=secs.find(x=>x[0]===comp&&x[1]===pick[comp]);return s?`<span>${esc(s[2].map(m=>m[3]).filter(x=>x&&x!=='None').join(', '))}${s[3]?` · ${esc(s[3])}`:''} · ${s[5]}/${s[6]} seats</span>`:''}).join('')}</div>`;
-    } else badges.push(`<span class="b info">Schedule not posted${pattern(c.code)?` · usually ${esc(pattern(c.code))}`:''}</span>`);
+        ${comps.map(comp=>{const s=secs.find(x=>x[0]===comp&&x[1]===pick[comp]);return s?`<span class="where">${esc(s[2].map(m=>m[3]).filter(x=>x&&x!=='None').join(', '))}${s[3]?` · ${esc(s[3])}`:''} · ${s[5]}/${s[6]} seats</span>`:''}).join('')}</div>`;
+    } else badges.push(`<span class="b info">Not posted${pattern(c.code)?` · usually ${esc(pattern(c.code))}`:''}</span>`);
   } else if(!c.term && pattern(c.code)) badges.push(`<span class="b info">${esc(pattern(c.code))}</span>`);
   const also=alsoCounts(c); if(also.length) badges.push(`<span class="b ok" title="Also counts toward these requirements">Also counts: ${esc(also.join(', '))}</span>`);
   const title=(c.title||offer[c.code]?.t||'').toLowerCase();
   return `<div class="card ${st} ${c.locked?'locked':''} ${badges.some(b=>b.includes('warn'))?'bad':''}" data-code="${esc(c.code)}" ${c.locked?'':'draggable="true"'} tabindex="0">
     <div class="l1"><span class="code">${esc(c.code)}</span><span class="muted" style="font-size:.75rem">${c.grade&&c.kind==='done'?`<span class="grade">${esc(c.grade==='TTC'?'AP/TR':c.grade)}</span> · `:''}${c.credits??''} cr</span></div>
-    <span class="ttl" style="text-transform:capitalize">${esc(title)}</span>
+    <span class="ttl" style="text-transform:capitalize" title="${esc(title)}">${esc(title)}</span>
     ${c.req&&!c.term?`<span class="muted" style="font-size:.72rem">${esc(c.req)}</span>`:''}
     ${secHtml}
     ${badges.length?`<div class="badges">${badges.join('')}</div>`:''}
@@ -749,14 +778,13 @@ function render(){
     const col=document.createElement('section');
     col.className=`col ${past?'past':''} ${isCur?'current':''}`;
     col.dataset.term=term;
+    if(!past) col.title=isCur?'In progress':known?'Schedule posted':'No schedule posted yet';
     const removable=!past&&!isCur&&!inCol.length;
-    col.innerHTML=`<header><div class="t"><b>${esc(term)}</b>${removable?`<button type="button" class="rm" data-rmcol="${esc(term)}" aria-label="Remove ${esc(term)}">✕</button>`:''}</div>
+    col.innerHTML=`<header><div class="t"><b>${esc(term)}</b><span class="cr ${cr>18?'heavy':''}" ${cr>18?'title="Heavy load"':''}>${cr} cr${cr>18?'<span class="sr"> heavy load</span>':''}</span>${!past&&!isCur?`<button type="button" class="sugbtn" data-sug="${esc(term)}">Suggest</button>`:''}${removable?`<button type="button" class="rm" data-rmcol="${esc(term)}" aria-label="Remove ${esc(term)}">✕</button>`:''}</div>
       ${!past?(()=>{const k=termCost(term); return `<div class="fees" data-financial-content title="${isResident()?'Ohio resident':'Non-resident'} rate, OHIO Guarantee 2025-26${termOrder(term)>termOrder(TUITION.lastTerm)?'. The guarantee has ended by then, so the rate may change.':''}">
-        <div class="frow"><span>Tuition</span><b>${money(k.tuition)}</b></div>
-        <div class="frow"><span>Experiential fee</span><b>${money(k.cel)}</b></div>
+        <div class="frow"><span>Tuition <b>${money(k.tuition)}</b></span><span title="Experiential fee">Fee <b>${money(k.cel)}</b></span></div>
         <div class="frow sch"><label for="sch-${esc(term.replace(' ','-'))}">Scholarships</label><span>−$<input type="number" min="0" step="50" inputmode="decimal" id="sch-${esc(term.replace(' ','-'))}" data-sch="${esc(term)}" value="${k.sch||''}" placeholder="0" aria-label="Scholarship money for ${esc(term)}"></span></div>
-        <div class="frow tot"><span>Total due</span><b>${money(k.total)}</b></div></div>`})():''}
-      <div class="meta"><span>${cr} cr</span>${!past&&!isCur?`<button type="button" class="sugbtn" data-sug="${esc(term)}">Suggest</button>`:''}${isCur?'<span class="tag">in progress</span>':''}${!past&&!isCur?(known?'<span class="tag posted">schedule posted</span>':'<span class="tag">no schedule yet</span>'):''}${cr>18?'<span class="tag heavy">heavy load</span>':''}</div></header>
+        <div class="frow tot"><span>Total due</span><b>${money(k.total)}</b></div></div>`})():''}</header>
       <div class="cards">${inCol.sort((a,b)=>a.code.localeCompare(b.code)).map(cardHtml).join('')}
         ${!past&&!isCur?`<form class="addcls" data-addto="${esc(term)}"><input name="code" placeholder="+ Add any class" aria-label="Add a class to ${esc(term)}" autocomplete="off"><button type="submit">Add</button></form>`:''}</div>`;
     board.appendChild(col);
@@ -783,7 +811,7 @@ function render(){
   const S=audit?.summary||{};
   const planned=cards.filter(c=>c.term&&!c.locked).reduce((a,c)=>a+(+c.credits||0),0);
   const lastPlanned=state.cols.filter(t=>cards.some(c=>c.term===t)).pop();
-  $('#stats').innerHTML=`<span><b>${S.earned??'—'}</b> earned</span><span><b>${S.inProgress??0}</b> in progress</span><span><b>${planned}</b> planned</span><span>Total <b>${(S.earned||0)+(S.inProgress||0)+planned}</b> / 120</span><span>${unplaced.length} unplaced</span><span>Finish: <b>${esc(lastPlanned||'—')}</b></span>${(()=>{const t=planCost();return `<span data-financial-content title="From ${esc(state.current)} through your last planned semester">Tuition <b>${money(t.tuition)}</b> + fee <b>${money(t.cel)}</b>${t.sch?` − scholarships <b>${money(t.sch)}</b>`:''} = <b>${money(t.total)}</b></span>`})()}`;
+  $('#stats').innerHTML=`<span><b>${S.earned??'—'}</b> earned</span><span><b>${S.inProgress??0}</b> in progress</span><span><b>${planned}</b> planned</span><span>Total <b>${(S.earned||0)+(S.inProgress||0)+planned}</b> / 120</span><span>Finish <b>${esc(lastPlanned||'—')}</b></span>${(()=>{const t=planCost();return `<span data-financial-content title="From ${esc(state.current)} through your last planned semester: tuition ${money(t.tuition)} + fee ${money(t.cel)}${t.sch?` − scholarships ${money(t.sch)}`:''}">Cost <b>${money(t.total)}</b></span>`})()}`;
   wire();
   requestAnimationFrame(drawArrows);
   renderWeek();
@@ -793,7 +821,16 @@ function humanNeeds(n){ if(!n) return 'Add courses here'; const t=n.toUpperCase(
 
 /* ---------- arrows ---------- */
 let edges=[];
+// Tighten a semester that is too tall for the window, one step at a time, until it fits.
+function fitBoard(){
+  const board=$('#board'), wrap=$('#boardwrap'), steps=['fit1','fit2','fit3','fit4'];
+  const cols=[...board.querySelectorAll('.col')]; cols.forEach(c=>c.classList.remove(...steps));
+  if(matchMedia('(max-width:760px)').matches) return; // phones scroll the whole page
+  const room=wrap.clientHeight-4;
+  for(const c of cols) for(const step of steps){ if(c.offsetHeight<=room) break; c.classList.add(step); }
+}
 function drawArrows(){
+  fitBoard();
   const board=$('#board'), svg=$('#arrows'); const br=board.getBoundingClientRect();
   svg.setAttribute('width',0); svg.setAttribute('height',0); // so the old drawing doesn't count toward the board's size
   svg.setAttribute('width',board.scrollWidth); svg.setAttribute('height',board.scrollHeight);
@@ -985,12 +1022,15 @@ function placeWeek(pos){
 let weekPos=(()=>{try{return JSON.parse(localStorage.getItem(LS+'-weekpos'))}catch(e){return null}})();
 function toggleWeek(open){
   const w=$('#week'); w.classList.toggle('min',!open);
-  $('#weekToggle').textContent=open?'Minimize':'Open ▲'; $('#weekToggle').setAttribute('aria-expanded',open);
+  $('#weekShow').setAttribute('aria-pressed',open);
   if(weekPos) placeWeek(weekPos);
   renderWeek();
   try{localStorage.setItem(LS+'-week',open?'open':'min')}catch(e){}
 }
-$('#weekToggle').addEventListener('click',()=>toggleWeek(!weekOpen()));
+$('#weekToggle').addEventListener('click',()=>{toggleWeek(false);$('#weekShow').focus();});
+$('#weekShow').addEventListener('click',()=>toggleWeek(!weekOpen()));
+document.addEventListener('click',e=>{ if(!$('#more').contains(e.target)) $('#more').open=false; });
+$('#more').addEventListener('keydown',e=>{ if(e.key==='Escape'){ $('#more').open=false; $('#more summary').focus(); } });
 $('#sugClose').addEventListener('click',closeSuggest);
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&sug.open) closeSuggest(); });
 $('.weekbar').addEventListener('pointerdown',e=>{
@@ -1135,9 +1175,8 @@ function trimSpots(st,term){
 function spotHtml(c){
   const sl=state.slots.find(s=>s.id===c.slot), opts=sl?sl.options.flatMap(o=>o.split(/\s+OR\s*/)).filter(Boolean):[], id='opts-'+c.code.replace(/\W+/g,'-');
   return `<div class="card spot" data-code="${esc(c.code)}" draggable="true" tabindex="0">
-    <div class="l1"><b>Choose a class</b><span class="muted" style="font-size:.75rem">${c.credits} cr</span></div>
-    <span class="ttl">${esc(c.title)}</span>
-    <form class="addcls" data-fill="${esc(c.code)}"><input name="code" list="${id}" placeholder="${opts.length?'e.g. '+esc(opts[0]):'Any class'}" aria-label="Class for ${esc(c.title)}" autocomplete="off"><button type="submit">Add</button></form>
+    <div class="l1"><b class="ttl" title="${esc(c.title)}">${esc(c.title)}</b><span class="muted" style="font-size:.75rem;white-space:nowrap">${c.credits} cr</span></div>
+    <form class="addcls" data-fill="${esc(c.code)}"><input name="code" list="${id}" placeholder="${opts.length?'Choose, e.g. '+esc(opts[0]):'Choose any class'}" aria-label="Class for ${esc(c.title)}" autocomplete="off"><button type="submit">Add</button></form>
     <datalist id="${id}">${opts.slice(0,400).map(o=>`<option value="${esc(o)}">${esc(offer[o]?.t||'')}</option>`).join('')}</datalist>
   </div>`;
 }
@@ -1296,6 +1335,7 @@ $('#financeVisibilityToggle').addEventListener('click',e=>{
 });
 $('#reset').addEventListener('click',()=>{ if($('#reset').dataset.armed){ if(isSample){ audit=emptyAudit(); isSample=false; setWho(); } state=buildFromAudit(audit,null); state.sections={}; if(hasAudit()) buildStarter(); else { persist(); render(); } $('#reset').textContent='Reset plan'; delete $('#reset').dataset.armed; toast(hasAudit()?'Plan reset to your starter schedule.':'Plan reset.','ok'); } else { $('#reset').dataset.armed='1'; $('#reset').textContent='Click again to reset'; setTimeout(()=>{$('#reset').textContent='Reset plan';delete $('#reset').dataset.armed;},3000);} });
 window.addEventListener('resize',()=>requestAnimationFrame(drawArrows));
+document.fonts?.ready.then(()=>drawArrows()); // web fonts change the card heights
 let isSample=false; // only true for plans saved back when the board opened with a sample student; Reset plan clears it
 const saved=load(LS);
 audit=emptyAudit();
