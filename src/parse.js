@@ -1,4 +1,4 @@
-// DARS text -> structured audit
+// Turns the text of a DARS audit into requirements and course history
 const GRADES='A|A-|B\\+|B|B-|C\\+|C|C-|D\\+|D|D-|FN|FS|F|IPPF|IP|TTC|TR|CR|NC|PR|WP|WF|WN|W|AU|NR|I|P|S|U';
 const COURSE_RE=new RegExp('^\\s+(AP-\\d|PLXX|TR\\S*|(?:Fa|Sp|Su|Wi)\\d\\d)\\s+([A-Z][A-Z0-9]{0,4}?)\\s*([D\\d]\\d{3}[A-Z]?)\\s+(\\d+\\.\\d+)\\s+(?:('+GRADES+')\\s+)?(?:(X#|>[LRXS])\\s*)?(.*)$');
 const TOP_RE=/^(IP OK|IP NO|OK|NO|NA|OPT)\s+(.+)$/;
@@ -30,7 +30,6 @@ function statusOf(code){
 }
 function parseDars({header,lines}){
   const A={student:{},summary:{},groups:[],requirements:[],history:[],notes:[]};
-  // header
   const h=header;
   const right=(s,re)=>{const m=s&&s.match(re);return m?m[1].trim():''};
   A.student.prepared=right(h[0],/PREPARED:\s*(\S+)/);
@@ -50,7 +49,6 @@ function parseDars({header,lines}){
     if(m=l.match(/TRANSCRIPT:\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)/)) Object.assign(A.summary,{attempted:+m[1],earned:+m[2],gpa:+m[3],points:+m[4]});
     if(m=l.match(/IN-PROGRESS HOURS\*:\s*([\d.]+)\s*(.*)/)) {A.summary.inProgress=+m[1]; A.summary.currentTerm=(m[2].match(/\(([^)]+)\)/)||[])[1]||'';}
   }
-  // split blocks
   const blocks=[]; let cur=[];
   for(const l of lines){ if(/^_{20,}/.test(l)){ if(cur.length) blocks.push(cur); cur=[]; } else cur.push(l); }
   if(cur.length) blocks.push(cur);
@@ -58,7 +56,6 @@ function parseDars({header,lines}){
   for(const b of blocks){
     const nonEmpty=b.filter(l=>l.trim());
     if(!nonEmpty.length) continue;
-    // centered group heading block
     if(nonEmpty.length===1 && /^\s{5,}\S/.test(nonEmpty[0]) && !COURSE_RE.test(nonEmpty[0]) || (nonEmpty.length===1&&/Requirements$/.test(nonEmpty[0].trim()))){ group=nonEmpty[0].trim(); A.groups.push(group); continue; }
     if(nonEmpty.some(l=>/Course Record - Chronological/.test(l))){ histMode=true; }
     if(histMode){
@@ -106,7 +103,6 @@ function parseDars({header,lines}){
     req.category=/GPA|Residency|Graduation Requirement/.test(T)&&!/Major Residency/.test(T)?'Graduation basics':/General Education|Civic|BRICKS/.test(T)?'General education':/Elective/.test(T)?'Electives':'Major & college';
     A.requirements.push(req);
   }
-  // notation legend lines
   return A;
 }
 if(typeof module!=='undefined') module.exports={parseDars,parseCourse};

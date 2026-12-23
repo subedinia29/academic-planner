@@ -1,3 +1,5 @@
+# Saves a copy of OU's course schedules to offer.json, used when the live site can't be reached.
+# Run: python3 src/snap.py src
 import json,sys,urllib.request,time
 from concurrent.futures import ThreadPoolExecutor
 API='https://ais.kube.ohio.edu/api/course-offerings/search/query'

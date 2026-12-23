@@ -1,4 +1,4 @@
-// shared: turn pdf.js pages into logical DARS lines
+// Rebuilds the lines of a DARS from its PDF, which prints two columns side by side
 async function darsLines(doc){
   const out=[]; const header=[];
   for(let n=1;n<=doc.numPages;n++){

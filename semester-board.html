@@ -1,14 +1,12 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-IqGwx1HSBEGWnjuKXZdVXCMOdvkwsEdy5VPqKSqpHyA=' 'sha256-zaVDndUMoYXq/x9qaGQe1ot+UXehu/+LMP9ApwspOWE='; worker-src 'self'; connect-src 'self' https://ais.kube.ohio.edu; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-rwU+hXQ8Z9WXerh3OHU5YeehDVXuKIAui+zsb+iZjPw=' 'sha256-Y47Zo2L3VD4/pKdL2qmfhqgs855fW330EONe918hVBw='; worker-src 'self'; connect-src 'self' https://ais.kube.ohio.edu; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Semester Board</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=JetBrains+Mono:wght@400;600&display=swap">
 
 <style>
-/* Layout: requirement tray on the left, horizontally scrolling semester columns on the right, prereq arrows drawn over the board */
 /* Shared look for both pages, based on Ohio University's public web colors:
    Cutler Green #00694E, Under the Elms #024230, Marigold #AA8A00, Web Light Gray #F4F3F2, Web Middle Gray #524D47.
    No university logo or wordmark: this is a student project. */
@@ -36,7 +34,6 @@ a{color:var(--accent)}
 :focus-visible{outline:3px solid var(--prog-line);outline-offset:2px}
 .muted{color:var(--muted)}
 
-/* site header */
 .site{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 14px}
 .aux{color:var(--muted);font-size:.8rem}
 .mast{display:flex;align-items:center;gap:18px;padding-right:var(--gutter);border-bottom:1px solid var(--line);background:#fff}
@@ -47,7 +44,6 @@ a{color:var(--accent)}
 .mast nav a:hover{text-decoration:underline;text-underline-offset:4px}
 .mast nav a[aria-current]{border-bottom-color:var(--accent)}
 
-/* page banner and footer */
 .hero{background:var(--accent);color:#fff;padding:34px var(--gutter)}
 .hero>div{max-width:1120px;margin:0 auto}
 .hero h1{color:#fff;font-size:clamp(2rem,5vw,3rem)}
@@ -195,7 +191,6 @@ svg#arrows path[data-from]{fill:none;stroke-width:2;transition:opacity .15s}
 .toast.ok{background:var(--ink);color:var(--bg)}
 .banner{font-size:.85rem;padding:6px 10px;background:var(--prog-soft);color:var(--prog);font-weight:600}
 
-/* week view */
 .top{position:relative}
 .week{position:absolute;z-index:40;right:0;top:calc(100% + 6px);width:min(520px,100%);max-height:calc(100vh - 110px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);box-shadow:0 12px 36px rgba(0,0,0,.22);overflow:hidden}
 #weekShow[aria-pressed=true]{background:var(--accent);color:#fff}
@@ -219,7 +214,6 @@ svg#arrows path[data-from]{fill:none;stroke-width:2;transition:opacity .15s}
 .blk.clash{outline:2px solid var(--need)}
 .unsched{font-size:.88rem;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 
-/* suggestions panel */
 .sug{min-height:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line)}
 .main.with-sug{grid-template-columns:280px minmax(0,1fr) 360px}
 body.sug-open .week{right:372px;width:min(520px,calc(100% - 372px))}
@@ -325,7 +319,7 @@ body.sug-open .week{right:372px;width:min(520px,calc(100% - 372px))}
 
 <script src="vendor/pdf.min.js"></script>
 <script>
-// shared: turn pdf.js pages into logical DARS lines
+// Rebuilds the lines of a DARS from its PDF, which prints two columns side by side
 async function darsLines(doc){
   const out=[]; const header=[];
   for(let n=1;n<=doc.numPages;n++){
@@ -360,7 +354,7 @@ async function darsLines(doc){
 }
 if(typeof module!=='undefined') module.exports={darsLines};
 
-// DARS text -> structured audit
+// Turns the text of a DARS audit into requirements and course history
 const GRADES='A|A-|B\\+|B|B-|C\\+|C|C-|D\\+|D|D-|FN|FS|F|IPPF|IP|TTC|TR|CR|NC|PR|WP|WF|WN|W|AU|NR|I|P|S|U';
 const COURSE_RE=new RegExp('^\\s+(AP-\\d|PLXX|TR\\S*|(?:Fa|Sp|Su|Wi)\\d\\d)\\s+([A-Z][A-Z0-9]{0,4}?)\\s*([D\\d]\\d{3}[A-Z]?)\\s+(\\d+\\.\\d+)\\s+(?:('+GRADES+')\\s+)?(?:(X#|>[LRXS])\\s*)?(.*)$');
 const TOP_RE=/^(IP OK|IP NO|OK|NO|NA|OPT)\s+(.+)$/;
@@ -392,7 +386,6 @@ function statusOf(code){
 }
 function parseDars({header,lines}){
   const A={student:{},summary:{},groups:[],requirements:[],history:[],notes:[]};
-  // header
   const h=header;
   const right=(s,re)=>{const m=s&&s.match(re);return m?m[1].trim():''};
   A.student.prepared=right(h[0],/PREPARED:\s*(\S+)/);
@@ -412,7 +405,6 @@ function parseDars({header,lines}){
     if(m=l.match(/TRANSCRIPT:\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)/)) Object.assign(A.summary,{attempted:+m[1],earned:+m[2],gpa:+m[3],points:+m[4]});
     if(m=l.match(/IN-PROGRESS HOURS\*:\s*([\d.]+)\s*(.*)/)) {A.summary.inProgress=+m[1]; A.summary.currentTerm=(m[2].match(/\(([^)]+)\)/)||[])[1]||'';}
   }
-  // split blocks
   const blocks=[]; let cur=[];
   for(const l of lines){ if(/^_{20,}/.test(l)){ if(cur.length) blocks.push(cur); cur=[]; } else cur.push(l); }
   if(cur.length) blocks.push(cur);
@@ -420,7 +412,6 @@ function parseDars({header,lines}){
   for(const b of blocks){
     const nonEmpty=b.filter(l=>l.trim());
     if(!nonEmpty.length) continue;
-    // centered group heading block
     if(nonEmpty.length===1 && /^\s{5,}\S/.test(nonEmpty[0]) && !COURSE_RE.test(nonEmpty[0]) || (nonEmpty.length===1&&/Requirements$/.test(nonEmpty[0].trim()))){ group=nonEmpty[0].trim(); A.groups.push(group); continue; }
     if(nonEmpty.some(l=>/Course Record - Chronological/.test(l))){ histMode=true; }
     if(histMode){
@@ -468,7 +459,6 @@ function parseDars({header,lines}){
     req.category=/GPA|Residency|Graduation Requirement/.test(T)&&!/Major Residency/.test(T)?'Graduation basics':/General Education|Civic|BRICKS/.test(T)?'General education':/Elective/.test(T)?'Electives':'Major & college';
     A.requirements.push(req);
   }
-  // notation legend lines
   return A;
 }
 if(typeof module!=='undefined') module.exports={parseDars,parseCourse};
@@ -599,15 +589,15 @@ const LS='semester-board-v1';
 const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 
-/* ---------- terms ---------- */
+// Terms
 const SEASONS={Winter:0,Spring:1,Summer:2,Fall:3};
 function termKey(season,year){return `${season} ${year}`}
 function parseTerm(k){const [s,y]=k.split(' ');return {season:s,year:+y,order:+y*10+SEASONS[s]}}
 function strm(k){const {season,year}=parseTerm(k);const ay=season==='Fall'?year+1:year;return '2'+String(ay).slice(2)+({Fall:1,Spring:5,Summer:7}[season])}
 function nextTerm(k,withSummer){const {season,year}=parseTerm(k);if(season==='Fall')return termKey('Spring',year+1);if(season==='Winter')return termKey('Spring',year);if(season==='Spring')return withSummer?termKey('Summer',year):termKey('Fall',year);return termKey('Fall',year)}
 
-/* ---------- state ---------- */
-let audit=null;          // parsed DARS
+// State
+let audit=null;
 let offer={};            // code -> {t,r,cr,s:{strm:[sections]}}
 let fetched=new Set(SNAPSHOT.f||[]);
 let posted=new Set(['2261','2265','2267','2271','2275']);
@@ -632,7 +622,6 @@ function buildFromAudit(A,prev){
     const failed=c.status==='done'&&NOT_PASSED.test(c.grade), code=failed?`${c.code} (${c.grade}, ${term})`:c.code;
     cards[code]={code,label:c.code,title:c.title,credits:c.credits,term,kind:failed?'failed':c.status==='ip'?'ip':'done',grade:c.grade,locked:true};
   }
-  // needed courses
   for(const r of A.requirements){
     for(const s of r.subs){
       if(!(s.status==='needed'||s.status==='partial')) continue;
@@ -655,7 +644,7 @@ function buildFromAudit(A,prev){
   const samePlan=prev&&prev.current===currentTerm&&prev.cols.some(c=>c!=='Before OU'&&termOrder(c)>termOrder(currentTerm)); // keep semesters the student removed out of the way
   for(let i=0;i<4&&!samePlan;i++){t=nextTerm(t,false);future.push(t);}
   const st={cols:[...ordered,...future],current:currentTerm,cards,slots,sections:{}};
-  if(prev){ // keep user placements
+  if(prev){
     for(const [code,c] of Object.entries(prev.cards)){
       if(c.locked) continue;
       if(A.requirements.length&&c.term&&!c.spot&&!c.markedDone&&termOrder(c.term)<=termOrder(currentTerm)) c.term=null; // that semester is over and the DARS doesn't show it, so it needs a new place
@@ -677,7 +666,7 @@ function persist(){
 }
 function degreeTotal(){ return +((audit.requirements.find(r=>/Graduation Requirement/i.test(r.title))?.description||'').match(/Complete (\d{2,3}) semester hours/i)||[])[1]||0; }
 
-/* ---------- prereq parsing ---------- */
+// Prereq parsing
 const reqCache=new Map();
 function parseReq(text){
   if(reqCache.has(text)) return reqCache.get(text);
@@ -744,7 +733,7 @@ function explainBad(e,term){
   return bad.map(a=>`${a.course}${a.conc?' (can be same term)':''}`).join(', ');
 }
 
-/* ---------- offerings ---------- */
+// Offerings
 function sectionsFor(code,term){ if(!term) return []; const o=offer[code]; return o&&o.s[strm(term)]||[]; }
 const brickOf=label=>((label||'').match(/\(([A-Z]{2,5})\)/)||[])[1];
 function scheduleKnown(code,term){ if(!term) return false; const s=strm(term); if(!posted.has(s)) return false; if(fetched.has(s+':'+code.split(' ')[0])) return true;
@@ -799,7 +788,7 @@ function repairSections(){
 
 function secOk(s,f){ return s[2].every(m=>{ const st=toMin(m[1]); if(st==null) return true; if(f.after&&st<f.after) return false; if(f.freeFri&&dayset(m[0]).has('F')) return false; return true; }); }
 
-/* ---------- validation on drop ---------- */
+// Validation on drop
 function checkMove(code,term){
   const c=state.cards[code];
   if(!c||c.locked) return {ok:false,msg:'That class can\'t be moved.'};
@@ -810,12 +799,10 @@ function checkMove(code,term){
     const secs=sectionsFor(code,term);
     if(!secs.length) return {ok:false,msg:`${code} isn't offered in ${term}.${pattern(code)?` It usually runs ${pattern(code)}.`:''}`};
   }
-  // prereqs: this course
   const req=parseReq(offer[code]?.r||'');
   const prev=c.term; c.term=term;
   try{
     if(evalReq(req,term)==='bad') return {ok:false,msg:`${code} needs ${explainBad(req,term)} in an earlier semester first.`};
-    // courses that depend on this one
     for(const d of Object.values(state.cards)){
       if(!d.term||d.code===code||d.locked) continue;
       const r=parseReq(offer[d.code]?.r||''); if(!courseAtoms(r).some(a=>a.course===code)) continue;
@@ -840,7 +827,7 @@ function moveCard(code,term){
   persist(); render(); return true;
 }
 
-/* ---------- tuition: each class keeps its own OHIO Guarantee rates (src/tuition-rates.js) ---------- */
+// Tuition: each class keeps its own OHIO Guarantee rates (src/tuition-rates.js)
 // How the Guarantee works: https://www.ohio.edu/guarantee/fixed-tuition-fees/ohio-guarantee-fixed-tuition-fees-principles
 const CLASS_YEARS=Object.keys(CLASS_RATES).map(Number).sort((a,b)=>b-a);
 const classLabel=y=>y<2015?'Before 2015-16':`${y}-${String(y+1).slice(2)}`;
@@ -878,7 +865,7 @@ function costs(credits,resident,rate){
 const money=n=>(n<0?'−$':'$')+Math.abs(Math.round(n)).toLocaleString('en-US')+(n<0?' credit':'');
 function isResident(){ return (state.prefs?.residency??'res')==='res'; }
 
-/* ---------- double counting: a course in a requirement's list counts there too (e.g. CS 4560 -> Capstone, Learning & Doing) ---------- */
+// Double counting: a course in a requirement's list counts there too (e.g. CS 4560 -> Capstone, Learning & Doing)
 const slotCodes=sl=>new Set(sl.options.flatMap(o=>o.split(' OR ')));
 function slotCover(sl,st=state){ const codes=slotCodes(sl); return Object.values(st.cards).filter(c=>!c.spot&&(c.slot===sl.id||(codes.has(c.code)&&!c.locked))); }
 // OU lists American Civic Literacy on every bachelor's DARS, but only students graduating in Spring 2030 or later need it:
@@ -899,8 +886,8 @@ function slotLeft(sl,st=state){
 function slotDone(sl){ return !slotLeft(sl); }
 function alsoCounts(c){ if(c.locked||c.spot) return []; return state.slots.filter(sl=>sl.id!==c.slot&&slotCodes(sl).has(c.code)).map(sl=>brickOf(sl.label)||sl.label); }
 
-/* ---------- rendering ---------- */
-const trayOpen=new Set(); // which parts of the Still to place list the student has opened
+// Rendering
+const trayOpen=new Set();
 function cardStatus(c){
   if(c.kind==='done'||c.markedDone) return 'done';
   if(c.kind==='ip') return 'ip';
@@ -978,7 +965,6 @@ function render(){
   const last=state.cols[state.cols.length-1];
   add.innerHTML=`<button type="button" id="addSem">+ ${esc(nextTerm(last,false))}</button><button type="button" id="addSum">+ Summer</button>`;
   board.appendChild(add);
-  // tray
   const tray=$('#trayList');
   const unplaced=cards.filter(c=>!c.term);
   const groups={}; unplaced.forEach(c=>{(groups[c.req||'Added by you']??=[]).push(c)});
@@ -996,7 +982,6 @@ function render(){
       </details></div>`).join('')+
     (settled.length?`<details class="settled" data-tray="settled" ${trayOpen.has('settled')?'open':''}><summary>Taken care of (${settled.length})</summary>${settled.map(({s,placed,skip})=>`<div class="reqgroup"><b>${esc(s.label)}</b>${skip?`<span class="muted">Not needed for this plan. Only for students graduating in ${CIVIC_FROM} or later, and this plan finishes in ${esc(planFinish())}.</span>`:`<span class="ok">✓ ${placed.map(c=>`${esc(c.code)}, ${esc(c.term)}`).join('; ')}</span>`}</div>`).join('')}</details>`:'')||(hasAudit()?'<p class="muted">Everything is placed.</p>':'<p class="muted">Import your DARS PDF to see the courses you still need. Until then, you can add any class to a semester.</p>');
   $('#buildPlan').hidden=!hasAudit()||!(unplaced.length||state.slots.some(s=>slotLeft(s)>cards.filter(c=>c.spot&&c.slot===s.id).length));
-  // stats
   const S=audit?.summary||{};
   const planned=cards.filter(c=>c.term&&!c.locked).reduce((a,c)=>a+(+c.credits||0),0);
   const lastPlanned=state.cols.filter(t=>cards.some(c=>c.term===t)).pop();
@@ -1010,7 +995,7 @@ function render(){
 }
 function humanNeeds(n){ if(!n) return 'Add courses here'; const t=n.toUpperCase(); const hrs=t.match(/([\d.]+)\s*HOURS?/), crs=t.match(/(\d+)\s*(COURSES?|CRSE|CRS)/); const p=[]; if(crs)p.push(`${crs[1]} course${+crs[1]>1?'s':''}`); if(hrs)p.push(`${+hrs[1]} hours`); return 'Needs '+(p.join(' · ')||n.toLowerCase()); }
 
-/* ---------- arrows ---------- */
+// Arrows
 let edges=[];
 // Tighten a semester that is too tall for the window, one step at a time, until it fits.
 function fitBoard(){
@@ -1053,7 +1038,7 @@ function chain(code){
   up(code); down(code); return set;
 }
 
-/* ---------- interactions ---------- */
+// Interactions
 let dragCode=null;
 function wire(){
   document.querySelectorAll('.card[draggable]').forEach(n=>{
@@ -1125,7 +1110,7 @@ async function addToSlot(i){
   if(offer[v]&&state.cards[v]){ state.cards[v].title=offer[v].t; state.cards[v].credits=offer[v].cr||3; persist(); render(); }
 }
 
-/* ---------- live schedules ---------- */
+// Live schedules
 const BODY=(term,subj)=>({terms:[term],campuses:['ATHN'],program:'',subjects:[subj],catalogNumber:'',name:'',topic:'',level:'UGRD',status:['OPEN','WAITLIST','FULL','MAJORS','PERMISSION'],generalEducationTier1:[],generalEducationTier2:[],generalEducationTier3:[],themes:[],bricks:[],isSync:true,isAsync:true,instructors:[],description:'',offeredInPerson:true,offeredOnline:true,startTime:'',endTime:'',days:[],eligibleGrades:'',building:[],timeOfDay:[]});
 let termList=null;
 // Only the subject and semester go to OU's site, never anything about the student.
@@ -1177,7 +1162,7 @@ async function refreshAll(force){
   repairSections(); persist(); render();
 }
 
-/* ---------- week view ---------- */
+// Week view
 const PALETTE=['#00694e','#aa8a00','#b8330b','#3f6d9e','#7a4e8a','#0e7c86','#756e65','#6b8e23'];
 let weekTerm=null;
 function upcomingTerms(){ return state.cols.filter(t=>t!=='Before OU'&&termOrder(t)>termOrder(state.current)); }
@@ -1232,7 +1217,7 @@ $('#sugClose').addEventListener('click',closeSuggest);
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&sug.open) closeSuggest(); });
 $('#weekTerm').addEventListener('change',e=>{weekTerm=e.target.value;renderWeek();});
 
-/* ---------- suggestions ---------- */
+// Suggestions
 let sug={open:false,term:null,req:null,preview:null};
 const prefs=()=>state.prefs??={after:0,freeFri:false,maxCr:18};
 function planningTerm(){ const f=upcomingTerms(); return f.find(t=>posted.has(strm(t)))||f[0]; }
@@ -1344,9 +1329,9 @@ function addSuggestion(x){
   renderSuggest();
 }
 
-/* ---------- starter schedule ---------- */
-const STARTER_MAX=16;   // credits per semester the starter schedule will fill
-const STARTER_TERMS=12; // furthest ahead it will look, in fall and spring semesters
+// Starter schedule
+const STARTER_MAX=16;   // credits per semester
+const STARTER_TERMS=12; // semesters ahead
 // Held spots live with the cards so they drag, count credits and save like any class.
 function addSpot(slot,label,term){
   let n=1; while(state.cards[`SPOT ${slot} ${n}`]) n++;
@@ -1468,16 +1453,16 @@ function buildStarter(withCivic=false){
   for(let t=state.current;last&&t!==last;){ t=nextTerm(t,false); if(!state.cols.includes(t)) state.cols.push(t); }
   state.cols.sort((a,b)=>a==='Before OU'?-1:b==='Before OU'?1:termOrder(a)-termOrder(b));
   persist(); render();
-  const cur=document.querySelector('.col.current')||document.querySelector('.col'); if(cur) $('#boardwrap').scrollLeft=cur.offsetLeft-4; // bring the new semesters into view
+  const cur=document.querySelector('.col.current')||document.querySelector('.col'); if(cur) $('#boardwrap').scrollLeft=cur.offsetLeft-4;
   const spots=Object.values(state.cards).filter(c=>c.spot).length-spotsBefore, stuck=todo().length, n=before-stuck;
   toast(`Starter schedule ready: ${n} class${n===1?'':'es'} placed, ${spots} spot${spots===1?'':'s'} for you to choose.${stuck?` ${stuck} couldn't be placed and ${stuck===1?'is':'are'} still in the list.`:''} Drag anything to change it.`,'ok');
 }
 
-/* ---------- toast ---------- */
+// Toast
 let tt;
 function toast(msg,kind){ const t=$('#toast'); t.textContent=msg; t.className='toast '+kind; t.hidden=false; clearTimeout(tt); tt=setTimeout(()=>t.hidden=true,4200); }
 
-/* ---------- boot ---------- */
+// Boot
 let importing=0;
 async function importPdf(f){
   const turn=++importing;
@@ -1496,7 +1481,7 @@ async function importPdf(f){
 }
 function setWho(){ const s=audit?.student||{}; const n=(s.name||'').split(',').map(x=>x.trim()).reverse().join(' ').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()); $('#who').textContent=[n,s.program].filter(Boolean).join(' · '); }
 if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js';
-$('#file').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importPdf(f); }); // cleared so the same file can be picked again
+$('#file').addEventListener('change',e=>{ const f=e.target.files[0]; e.target.value=''; if(f) importPdf(f); }); // so the same file can be picked again
 catchFiles(f=>/\.json$/i.test(f.name)?importPlanFile(f):importPdf(f));
 $('#buildPlan').addEventListener('click',()=>buildStarter());
 $('#refresh').addEventListener('click',()=>refreshAll(true));
@@ -1525,7 +1510,7 @@ $('#classYear').addEventListener('change',e=>{prefs().classYear=+e.target.value;
 $('#financeVisibilityToggle').addEventListener('click',e=>{
   const hidden=document.documentElement.classList.toggle('hide-money');
   e.currentTarget.textContent=hidden?'Show financial info':'Hide financial info';
-  drawArrows(); // the cards just moved up or down
+  drawArrows();
 });
 // buttons that throw work away need a second click
 function twice(id,sure,act){
@@ -1554,7 +1539,6 @@ function boot(){
 }
 document.documentElement.classList.add('hide-money'); // costs stay hidden until the student asks for them
 boot(); refreshAll();
-try{ localStorage.removeItem(LS+'-weekpos'); }catch(e){} // the week view no longer moves
 window.addEventListener('storage',e=>{ if(e.key===LS||e.key===null) boot(); }); // changed in another tab
 try{ if(localStorage.getItem(LS+'-week')==='open') toggleWeek(true); }catch(e){}
 requestAnimationFrame(()=>{const c=document.querySelector('.col.current');if(c){const p=c.previousElementSibling;$('#boardwrap').scrollLeft=(p&&p.classList.contains('col')?p:c).offsetLeft-4;}});

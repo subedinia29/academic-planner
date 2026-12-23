@@ -25,7 +25,6 @@ a{color:var(--accent)}
 :focus-visible{outline:3px solid var(--prog-line);outline-offset:2px}
 .muted{color:var(--muted)}
 
-/* site header */
 .site{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 14px}
 .aux{color:var(--muted);font-size:.8rem}
 .mast{display:flex;align-items:center;gap:18px;padding-right:var(--gutter);border-bottom:1px solid var(--line);background:#fff}
@@ -36,7 +35,6 @@ a{color:var(--accent)}
 .mast nav a:hover{text-decoration:underline;text-underline-offset:4px}
 .mast nav a[aria-current]{border-bottom-color:var(--accent)}
 
-/* page banner and footer */
 .hero{background:var(--accent);color:#fff;padding:34px var(--gutter)}
 .hero>div{max-width:1120px;margin:0 auto}
 .hero h1{color:#fff;font-size:clamp(2rem,5vw,3rem)}

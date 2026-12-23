@@ -1,11 +1,10 @@
-# Notes stay on this computer
 *.md
+!README.md
 
 # Real degree audits and exported plans hold grades and names
 *.pdf
 semester-plan-*.json
 
-# Local tooling
 .DS_Store
 .claude/
 __pycache__/

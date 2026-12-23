@@ -1,14 +1,12 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-SxyxIyoGzq8WFJgMeYI5VyV8ElEB28uc4jue0Bjs1Do=' 'sha256-viG1ZVEsA6AAyxAwrRx3x7VuSQMXpebXY6bjdhjUlI8='; worker-src 'self'; connect-src 'self' https://ais.kube.ohio.edu; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3SEWqreWIqjqIwZlk/H1NS9+/FzvThonnBX6YGT5GL0=' 'sha256-AoLiCg0n0HrVwECkIFVsz++ZpOiHYTbzG5dTjDJ/EAA='; worker-src 'self'; connect-src 'self' https://ais.kube.ohio.edu; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>DARS Decoder</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=JetBrains+Mono:wght@400;600&display=swap">
 
 <style>
-/* Layout: an audit "ledger" — summary band, then a to-do list, then requirement folders and a term-by-term transcript */
 /* Shared look for both pages, based on Ohio University's public web colors:
    Cutler Green #00694E, Under the Elms #024230, Marigold #AA8A00, Web Light Gray #F4F3F2, Web Middle Gray #524D47.
    No university logo or wordmark: this is a student project. */
@@ -36,7 +34,6 @@ a{color:var(--accent)}
 :focus-visible{outline:3px solid var(--prog-line);outline-offset:2px}
 .muted{color:var(--muted)}
 
-/* site header */
 .site{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 14px}
 .aux{color:var(--muted);font-size:.8rem}
 .mast{display:flex;align-items:center;gap:18px;padding-right:var(--gutter);border-bottom:1px solid var(--line);background:#fff}
@@ -47,7 +44,6 @@ a{color:var(--accent)}
 .mast nav a:hover{text-decoration:underline;text-underline-offset:4px}
 .mast nav a[aria-current]{border-bottom-color:var(--accent)}
 
-/* page banner and footer */
 .hero{background:var(--accent);color:#fff;padding:34px var(--gutter)}
 .hero>div{max-width:1120px;margin:0 auto}
 .hero h1{color:#fff;font-size:clamp(2rem,5vw,3rem)}
@@ -70,11 +66,9 @@ h3{font-size:1.08rem}
 .code{font-family:var(--mono);font-size:.82em;letter-spacing:-.01em;white-space:nowrap}
 .eyebrow{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
 
-/* top bar */
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .top-actions{display:flex;gap:8px;flex-wrap:wrap}
 
-/* upload */
 .drop{border:2px dashed var(--line);padding:18px;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--surface)}
 .drop.over{border-color:var(--accent);background:var(--accent-soft)}
 .drop p{margin:0}
@@ -83,7 +77,6 @@ h3{font-size:1.08rem}
 .banner.info{background:var(--prog-soft);color:var(--prog)}
 .banner.err{background:var(--need-soft);color:var(--need)}
 
-/* summary */
 .summary{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px}
 .who{display:flex;flex-direction:column;gap:6px}
 .who h2{font-size:2rem}
@@ -107,7 +100,6 @@ nav.jump a:hover{background:var(--sunk);color:var(--ink)}
 section{display:flex;flex-direction:column;gap:14px;scroll-margin-top:16px}
 .sechead{display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap}
 
-/* pills */
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}
 .pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .s-done{background:var(--done-soft);color:var(--done)}
@@ -117,7 +109,6 @@ section{display:flex;flex-direction:column;gap:14px;scroll-margin-top:16px}
 .s-needed{background:var(--need-soft);color:var(--need)}
 .s-info,.s-na{background:var(--sunk);color:var(--muted)}
 
-/* to-do */
 .todo{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .task{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--need);padding:14px 16px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .task.partial{border-left-color:var(--prog)}
@@ -125,7 +116,6 @@ section{display:flex;flex-direction:column;gap:14px;scroll-margin-top:16px}
 .task .from{font-size:.85rem;color:var(--muted)}
 .task .need{font-size:.95rem}
 
-/* requirements */
 .cat{display:flex;flex-direction:column;gap:10px}
 .cat>h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-family:var(--body)}
 details.req{background:var(--surface);border:1px solid var(--line)}
@@ -165,7 +155,6 @@ details.req[open]>summary .chev{transform:rotate(90deg)}
 .chip{font-family:var(--mono);font-size:.78rem;padding:3px 8px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
 .morebtn{font-size:.85rem;padding:3px 10px;align-self:flex-start}
 
-/* history */
 .terms{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
 .term{background:var(--surface);border:1px solid var(--line);padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
 .term.ip{border-color:var(--accent);border-style:dashed}
@@ -173,7 +162,6 @@ details.req[open]>summary .chev{transform:rotate(90deg)}
 .term header b{font-family:var(--display);font-size:1.1rem}
 .term .crow{grid-template-columns:78px minmax(0,1fr) auto}
 
-/* notes + glossary */
 .notes{display:flex;flex-direction:column;gap:8px}
 .note{background:var(--surface);border:1px solid var(--line);padding:12px 14px;display:flex;gap:10px}
 .note .tag{font-weight:700;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;padding-top:2px;flex:none}
@@ -227,7 +215,7 @@ abbr[title]{text-decoration:underline dotted;cursor:help}
 <footer class="site-foot"><div><p><b>Student project. Not an official Ohio University website.</b> Your official DARS report and your advisor have the final word on your degree. Files you open here are read in your browser and are not uploaded.</p></div></footer>
 <script src="vendor/pdf.min.js"></script>
 <script>
-// shared: turn pdf.js pages into logical DARS lines
+// Rebuilds the lines of a DARS from its PDF, which prints two columns side by side
 async function darsLines(doc){
   const out=[]; const header=[];
   for(let n=1;n<=doc.numPages;n++){
@@ -262,7 +250,7 @@ async function darsLines(doc){
 }
 if(typeof module!=='undefined') module.exports={darsLines};
 
-// DARS text -> structured audit
+// Turns the text of a DARS audit into requirements and course history
 const GRADES='A|A-|B\\+|B|B-|C\\+|C|C-|D\\+|D|D-|FN|FS|F|IPPF|IP|TTC|TR|CR|NC|PR|WP|WF|WN|W|AU|NR|I|P|S|U';
 const COURSE_RE=new RegExp('^\\s+(AP-\\d|PLXX|TR\\S*|(?:Fa|Sp|Su|Wi)\\d\\d)\\s+([A-Z][A-Z0-9]{0,4}?)\\s*([D\\d]\\d{3}[A-Z]?)\\s+(\\d+\\.\\d+)\\s+(?:('+GRADES+')\\s+)?(?:(X#|>[LRXS])\\s*)?(.*)$');
 const TOP_RE=/^(IP OK|IP NO|OK|NO|NA|OPT)\s+(.+)$/;
@@ -294,7 +282,6 @@ function statusOf(code){
 }
 function parseDars({header,lines}){
   const A={student:{},summary:{},groups:[],requirements:[],history:[],notes:[]};
-  // header
   const h=header;
   const right=(s,re)=>{const m=s&&s.match(re);return m?m[1].trim():''};
   A.student.prepared=right(h[0],/PREPARED:\s*(\S+)/);
@@ -314,7 +301,6 @@ function parseDars({header,lines}){
     if(m=l.match(/TRANSCRIPT:\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)/)) Object.assign(A.summary,{attempted:+m[1],earned:+m[2],gpa:+m[3],points:+m[4]});
     if(m=l.match(/IN-PROGRESS HOURS\*:\s*([\d.]+)\s*(.*)/)) {A.summary.inProgress=+m[1]; A.summary.currentTerm=(m[2].match(/\(([^)]+)\)/)||[])[1]||'';}
   }
-  // split blocks
   const blocks=[]; let cur=[];
   for(const l of lines){ if(/^_{20,}/.test(l)){ if(cur.length) blocks.push(cur); cur=[]; } else cur.push(l); }
   if(cur.length) blocks.push(cur);
@@ -322,7 +308,6 @@ function parseDars({header,lines}){
   for(const b of blocks){
     const nonEmpty=b.filter(l=>l.trim());
     if(!nonEmpty.length) continue;
-    // centered group heading block
     if(nonEmpty.length===1 && /^\s{5,}\S/.test(nonEmpty[0]) && !COURSE_RE.test(nonEmpty[0]) || (nonEmpty.length===1&&/Requirements$/.test(nonEmpty[0].trim()))){ group=nonEmpty[0].trim(); A.groups.push(group); continue; }
     if(nonEmpty.some(l=>/Course Record - Chronological/.test(l))){ histMode=true; }
     if(histMode){
@@ -370,7 +355,6 @@ function parseDars({header,lines}){
     req.category=/GPA|Residency|Graduation Requirement/.test(T)&&!/Major Residency/.test(T)?'Graduation basics':/General Education|Civic|BRICKS/.test(T)?'General education':/Elective/.test(T)?'Electives':'Major & college';
     A.requirements.push(req);
   }
-  // notation legend lines
   return A;
 }
 if(typeof module!=='undefined') module.exports={parseDars,parseCourse};
@@ -515,7 +499,6 @@ function render(A){
   const grad=R.find(r=>/Graduation Requirement/i.test(r.title));
   const total=+((grad&&(grad.description||'').match(/Complete (\d+) semester hours/i)||[])[1])||120;
   const earned=S.earned||0, ip=S.inProgress||0, left=Math.max(0,total-earned-ip);
-  // ring
   const C=2*Math.PI*58, f1=Math.min(1,earned/total), f2=Math.min(1-f1,ip/total);
   const ring=`<svg class="ring" viewBox="0 0 150 150" role="img" aria-label="${earned} of ${total} credit hours earned">
     <circle cx="75" cy="75" r="58" fill="none" stroke="var(--sunk)" stroke-width="16"/>
@@ -523,17 +506,14 @@ function render(A){
     <circle cx="75" cy="75" r="58" fill="none" stroke="var(--prog-line)" stroke-width="16" stroke-dasharray="${f2*C} ${C}" stroke-dashoffset="${-f1*C}" transform="rotate(-90 75 75)"/>
     <text x="75" y="72" text-anchor="middle" font-family="Source Serif 4, serif" font-weight="700" font-size="30" fill="var(--ink)">${Math.round(earned/total*100)}%</text>
     <text x="75" y="94" text-anchor="middle" font-size="12" fill="var(--muted)">of ${total} hours</text></svg>`;
-  // gpa tiles
   const gpas=S.gpa!=null?[{label:'Overall GPA',gpa:S.gpa,sub:`${S.attempted} graded hours`}]:[]; // new students have no GPA yet
   R.filter(r=>r.gpa!=null&&!/Graduation Requirement/.test(r.title)).forEach(r=>{
     const min=(r.title.match(/([\d.]+) required/)||[])[1];
     gpas.push({label:r.title.replace(/\s*-\s*[\d.]+ required/,'').replace(/ GPA$/,'')+(/GPA/.test(r.title)?' GPA':' GPA'),gpa:r.gpa,sub:min?`needs ${min} or higher`:'within this requirement'});
   });
   const tiles=gpas.slice(0,4).map(g=>`<div class="tile"><span class="eyebrow">${esc(g.label)}</span><span class="num">${g.gpa.toFixed(2)}</span><span class="sub">${esc(g.sub)}</span><div class="bar"><i style="width:${Math.min(100,g.gpa/4*100)}%"></i></div></div>`).join('');
-  // requirement counts
   const units=[]; R.forEach(r=>{ if(r.status==='info') return; if(r.subs.length) r.subs.forEach(s=>units.push(s.status)); else units.push(r.status); });
   const doneU=units.filter(s=>s==='done'||s==='ontrack').length;
-  // tasks
   const tasks=[];
   R.forEach(r=>{
     if(r.subs.length) r.subs.forEach(s=>{ if(s.status==='needed'||s.status==='partial') tasks.push({r,s}); });
@@ -541,7 +521,6 @@ function render(A){
   });
   const st=A.student;
   const name=(st.name||'').split(',').map(x=>x.trim()).reverse().join(' ').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
-  // notes
   const notes=[];
   const low=A.history.filter(c=>/^D/.test(c.grade)&&c.status==='done');
   const failed=A.history.filter(c=>NOT_PASSED.test(c.grade)&&c.status==='done'&&!A.history.some(o=>o!==c&&o.code===c.code&&(o.status==='ip'||o.status==='done'&&!NOT_PASSED.test(o.grade))));
@@ -552,13 +531,11 @@ function render(A){
   const ipc=A.history.filter(c=>c.status==='ip');
   if(ipc.length) notes.push({k:'info',t:'In progress',m:`${ipc.length} current course${ipc.length>1?'s':''} (${ip} hours) are counted as if you pass them. If you drop or fail one, the requirement it fills will reopen.`});
   R.filter(r=>r.notes&&r.notes.some(n=>/cannot apply toward more than one/i.test(n))).slice(0,1).forEach(r=>notes.push({k:'info',t:'Double counting',m:'One course can\'t count toward more than one of Quantitative Reasoning, Pillars and Arches.'}));
-  // categories
   const cats=['Major & college','General education','Graduation basics','Electives'];
   const reqHtml=cats.map(cat=>{
     const rs=R.filter(r=>r.category===cat); if(!rs.length) return '';
     return `<div class="cat"><h3>${esc(cat)}</h3>${rs.map((r,ri)=>reqCard(r,cat+ri)).join('')}</div>`;
   }).join('');
-  // history
   const groups=new Map();
   A.history.forEach(c=>{const k=c.termKind==='term'?c.termLabel:(c.termKind==='ap'?'AP & test credit':c.termLabel); if(!groups.has(k)) groups.set(k,{order:c.termOrder,list:[]}); groups.get(k).list.push(c);});
   const termHtml=[...groups.entries()].sort((a,b)=>a[1].order-b[1].order).map(([k,g])=>{
@@ -678,7 +655,7 @@ async function handleFile(f){
   catch(e){ console.error(e); $('#out').innerHTML=''; $('#printBtn').hidden=true; $('#status').innerHTML=`<div class="banner err">${esc(darsProblem(e))}</div>`; }
 }
 if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf.worker.min.js';
-$('#file').addEventListener('change',e=>{const f=e.target.files[0]; e.target.value=''; handleFile(f);}); // cleared so the same file can be picked again
+$('#file').addEventListener('change',e=>{const f=e.target.files[0]; e.target.value=''; handleFile(f);});
 const drop=$('#drop');
 ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
 ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');}));
