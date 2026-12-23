@@ -508,7 +508,7 @@ function moveCard(code,term){
 const TUITION={source:'https://www.ohio.edu/bursar/ohio-guarantee/2025-2026',
   res:[0,678,1356,2034,2712,3390,4068,4746,5424,6102,6780,6780], resFull:7183, resExtra:338,
   non:[0,1228,2456,3684,4912,6140,7368,8596,9824,11052,12280,12280], nonFull:12790, nonExtra:638,
-  cel:9, celMax:108, lastTerm:'Summer 2029'};
+  cel:9, celMax:108, firstTerm:'Fall 2025', lastTerm:'Summer 2029'};
 function costs(credits,resident){
   const h=Math.ceil(credits||0); if(!h) return {tuition:0,cel:0,total:0};
   const T=TUITION; const tbl=resident?T.res:T.non;
@@ -587,7 +587,7 @@ function termCost(t){
   return {tuition:k.tuition,cel:k.cel,sch,used,total:k.total-used};
 }
 function planCost(){
-  return state.cols.filter(t=>t!=='Before OU'&&termOrder(t)>=termOrder(state.current))
+  return state.cols.filter(t=>t!=='Before OU')
     .reduce((a,t)=>{const k=termCost(t);return {tuition:a.tuition+k.tuition,cel:a.cel+k.cel,sch:a.sch+k.used,total:a.total+k.total};},{tuition:0,cel:0,sch:0,total:0});
 }
 function render(){
@@ -598,6 +598,7 @@ function render(){
   for(const term of state.cols){
     const inCol=cards.filter(c=>c.term===term);
     const cr=inCol.reduce((a,c)=>a+(+c.credits||0),0);
+    const heavy=cr>18&&term!=='Before OU';
     const past=term==='Before OU'||termOrder(term)<termOrder(state.current);
     const isCur=term===state.current;
     const known=term!=='Before OU'&&posted.has(strm(term));
@@ -606,8 +607,8 @@ function render(){
     col.dataset.term=term;
     if(!past) col.title=isCur?'In progress':known?'Schedule posted':'No schedule posted yet';
     const removable=!past&&!isCur&&!inCol.length&&upcomingTerms().length>1;
-    col.innerHTML=`<header><div class="t"><b>${esc(term)}</b><span class="cr ${cr>18?'heavy':''}" ${cr>18?'title="Heavy load"':''}>${cr} cr${cr>18?'<span class="sr"> heavy load</span>':''}</span>${!past&&!isCur?`<button type="button" class="sugbtn" data-sug="${esc(term)}">Suggest</button>`:''}${removable?`<button type="button" class="rm" data-rmcol="${esc(term)}" aria-label="Remove ${esc(term)}">✕</button>`:''}</div>
-      ${!past?(()=>{const k=termCost(term); return `<div class="fees" data-financial-content title="${isResident()?'Ohio resident':'Non-resident'} rate, OHIO Guarantee 2025-26${termOrder(term)>termOrder(TUITION.lastTerm)?'. The guarantee has ended by then, so the rate may change.':''}">
+    col.innerHTML=`<header><div class="t"><b>${esc(term)}</b><span class="cr ${heavy?'heavy':''}" ${heavy?'title="Heavy load"':''}>${cr} cr${heavy?'<span class="sr"> heavy load</span>':''}</span>${!past&&!isCur?`<button type="button" class="sugbtn" data-sug="${esc(term)}">Suggest</button>`:''}${removable?`<button type="button" class="rm" data-rmcol="${esc(term)}" aria-label="Remove ${esc(term)}">✕</button>`:''}</div>
+      ${term!=='Before OU'?(()=>{const k=termCost(term); return `<div class="fees" data-financial-content title="${isResident()?'Ohio resident':'Non-resident'} rate, OHIO Guarantee 2025-26${termOrder(term)>termOrder(TUITION.lastTerm)?'. The guarantee has ended by then, so the rate may change.':termOrder(term)<termOrder(TUITION.firstTerm)?'. Rates were different before then, so this is an estimate.':''}">
         <div class="frow"><span>Tuition <b>${money(k.tuition)}</b></span><span title="Experiential fee">Fee <b>${money(k.cel)}</b></span></div>
         <div class="frow sch"><label for="sch-${esc(term.replace(' ','-'))}">Scholarships</label><span>−$<input type="number" min="0" step="50" inputmode="decimal" id="sch-${esc(term.replace(' ','-'))}" data-sch="${esc(term)}" value="${k.sch||''}" placeholder="0" aria-label="Scholarship money for ${esc(term)}"></span></div>
         <div class="frow tot"><span>Total due</span><b>${money(k.total)}</b></div></div>`})():''}</header>
@@ -637,7 +638,7 @@ function render(){
   const S=audit?.summary||{};
   const planned=cards.filter(c=>c.term&&!c.locked).reduce((a,c)=>a+(+c.credits||0),0);
   const lastPlanned=state.cols.filter(t=>cards.some(c=>c.term===t)).pop();
-  $('#stats').innerHTML=`<span><b>${S.earned??'—'}</b> earned</span><span><b>${S.inProgress??0}</b> in progress</span><span><b>${planned}</b> planned</span><span>Total <b>${(S.earned||0)+(S.inProgress||0)+planned}</b> / ${degreeTotal()||120}</span><span>Finish <b>${esc(lastPlanned||'—')}</b></span>${(()=>{const t=planCost();return `<span data-financial-content title="From ${esc(state.current)} through your last planned semester: tuition ${money(t.tuition)} + fee ${money(t.cel)}${t.sch?` − scholarships ${money(t.sch)}`:''}">Cost <b>${money(t.total)}</b></span>`})()}`;
+  $('#stats').innerHTML=`<span><b>${S.earned??'—'}</b> earned</span><span><b>${S.inProgress??0}</b> in progress</span><span><b>${planned}</b> planned</span><span>Total <b>${(S.earned||0)+(S.inProgress||0)+planned}</b> / ${degreeTotal()||120}</span><span>Finish <b>${esc(lastPlanned||'—')}</b></span>${(()=>{const t=planCost();return `<span data-financial-content title="From your first semester through your last planned one: tuition ${money(t.tuition)} + fee ${money(t.cel)}${t.sch?` − scholarships ${money(t.sch)}`:''}">Cost <b>${money(t.total)}</b></span>`})()}`;
   wire();
   requestAnimationFrame(drawArrows);
   renderWeek();
