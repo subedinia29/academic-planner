@@ -12,7 +12,7 @@ let server;
 test.beforeAll(async () => {
   execSync('npm run site', { cwd: ROOT });
   server = http.createServer((request, response) => {
-    const name = request.url.replace(/^\/academic-planner\//, '') || 'index.html';
+    const name = request.url.replace(/^\/on-track\//, '') || 'index.html';
     fs.readFile(path.join(ROOT, '_site', name), (error, body) => {
       response.writeHead(error ? 404 : 200, { 'content-type': TYPES[path.extname(name)] || 'text/plain' });
       response.end(body);
@@ -23,7 +23,7 @@ test.beforeAll(async () => {
 test.afterAll(() => server.close());
 
 test('the published site opens the board and reads a DARS', async ({ page }) => {
-  await page.goto(`http://127.0.0.1:${server.address().port}/academic-planner/`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/on-track/`);
   await expect(page).toHaveURL(/semester-board\.html$/);
   await page.setInputFiles('#file', pdf.upload(pdf.dars));
   await expect(page.locator('#toast')).toContainText('Starter schedule ready');

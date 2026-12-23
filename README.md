@@ -1,10 +1,10 @@
-# Academic Planner
+# On Track
 
 [![CI/CD](https://github.com/subedinia29/academic-planner/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/subedinia29/academic-planner/actions/workflows/ci-cd.yml)
 
 Turn an Ohio University degree audit (DARS) into a semester-by-semester schedule, then drag and drop to make it your own.
 
-**[Open Academic Planner](https://subedinia29.github.io/academic-planner/)**
+**[Open On Track](https://subedinia29.github.io/academic-planner/)**
 
 ![Semester Board with a starter schedule for a made-up computer science student](docs/semester-board.png)
 
@@ -26,7 +26,7 @@ Turn an Ohio University degree audit (DARS) into a semester-by-semester schedule
 
 ## Try it
 
-1. Open [Academic Planner](https://subedinia29.github.io/academic-planner/) on a computer.
+1. Open [On Track](https://subedinia29.github.io/academic-planner/) on a computer.
 2. In DARS, run your audit and save it as a PDF. Then click **Import DARS PDF**.
 
 To use it from your own computer instead, download this repository (**Code**, then **Download ZIP**), unzip it, and open `semester-board.html` in Chrome. Keep the `vendor` folder next to the pages.

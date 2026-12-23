@@ -12,7 +12,7 @@ def header(current):
   return f'''<header>
   <div class="mast">
     <span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 34 34" fill="none" stroke="#fff" stroke-width="2.5"><path d="M4 8h26v22H4zM4 15h26M11 3v8M23 3v8"/><path d="m12 22 4 4 7-7"/></svg></span>
-    <div class="site"><span class="site-name">Academic Planner</span><span class="aux">{UNOFFICIAL}</span></div>
+    <div class="site"><span class="site-name">On Track</span><span class="aux">{UNOFFICIAL}</span></div>
     <nav aria-label="Tools">{links}</nav>
   </div>
 </header>'''
