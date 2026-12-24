@@ -2,13 +2,19 @@
 
 [![CI/CD](https://github.com/subedinia29/academic-planner/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/subedinia29/academic-planner/actions/workflows/ci-cd.yml)
 
-Turn an Ohio University degree audit (DARS) into a semester-by-semester schedule, then drag and drop to make it your own.
+An interactive visual roadmap of your whole degree. On Track turns a confusing Ohio University degree audit (DARS) into a semester-by-semester plan that you can drag around, and it helps you catch missing requirements.
 
 **[Open On Track](https://subedinia29.github.io/academic-planner/)**
 
 ![Semester Board with a starter schedule for a made-up computer science student](docs/semester-board.png)
 
 *Student project. Not an official Ohio University website. Your DARS and your advisor have the final word on your degree.*
+
+## Why I built it
+
+I kept hearing about classmates who missed a prerequisite because the degree audit was hard to read, and some had to stay in school longer because of it. I had always mapped my own classes out visually, so I built an app that does the same for them and updates as they make changes.
+
+**Built with:** JavaScript, Python, PDF.js, Playwright and GitHub Actions. I designed it, directed Claude Code to build it, and checked what it made, catching mistakes such as a graduation rule applied to the wrong students.
 
 ## What it does
 
